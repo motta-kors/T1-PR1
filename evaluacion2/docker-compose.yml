@@ -3,6 +3,7 @@ x-private: &private
   restart: unless-stopped
   networks:
     - private
+  secrets: [internal_key]
   expose:
     - "8000"
   healthcheck:
@@ -19,7 +20,7 @@ services:
       - auth_data:/data
     environment:
       SERVICE: auth
-      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:?Configure la clave interna en .env}
+      INTERNAL_SERVICE_KEY_FILE: /run/secrets/internal_key
     command: ["uvicorn","services.main:app","--host","0.0.0.0","--port","8000"]
 
   clients:
@@ -28,7 +29,7 @@ services:
       - clients_data:/data
     environment:
       SERVICE: clients
-      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:?Configure la clave interna en .env}
+      INTERNAL_SERVICE_KEY_FILE: /run/secrets/internal_key
     command: ["uvicorn","services.main:app","--host","0.0.0.0","--port","8000"]
 
   inventory:
@@ -37,7 +38,7 @@ services:
       - inventory_data:/data
     environment:
       SERVICE: inventory
-      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:?Configure la clave interna en .env}
+      INTERNAL_SERVICE_KEY_FILE: /run/secrets/internal_key
     command: ["uvicorn","services.main:app","--host","0.0.0.0","--port","8000"]
 
   orders:
@@ -46,7 +47,7 @@ services:
       - orders_data:/data
     environment:
       SERVICE: orders
-      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:?Configure la clave interna en .env}
+      INTERNAL_SERVICE_KEY_FILE: /run/secrets/internal_key
     command: ["uvicorn","services.main:app","--host","0.0.0.0","--port","8000"]
 
   payments:
@@ -55,20 +56,21 @@ services:
       - payments_data:/data
     environment:
       SERVICE: payments
-      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:?Configure la clave interna en .env}
+      INTERNAL_SERVICE_KEY_FILE: /run/secrets/internal_key
     command: ["uvicorn","services.main:app","--host","0.0.0.0","--port","8000"]
 
   graphql:
     <<: *private
     environment:
-      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:?Configure la clave interna en .env}
+      INTERNAL_SERVICE_KEY_FILE: /run/secrets/internal_key
     command: ["uvicorn","main:app","--app-dir","/app/graphql","--host","0.0.0.0","--port","8000"]
 
   gateway:
+    secrets: [internal_key]
     build: .
     restart: unless-stopped
     environment:
-      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:?Configure la clave interna en .env}
+      INTERNAL_SERVICE_KEY_FILE: /run/secrets/internal_key
       FRONTEND_ORIGIN: http://localhost:8081
     command: ["uvicorn","gateway.main:app","--host","0.0.0.0","--port","8000"]
     depends_on:
@@ -111,3 +113,7 @@ networks:
   private:
     internal: true
   public:
+
+secrets:
+  internal_key:
+    file: ./.internal-key
