@@ -94,8 +94,6 @@ async def gateway(remaining:str,request:Request):
         match=("payments","/payments/"+pieces[1],"client")
     if not match and len(pieces)==3 and pieces[0]=="sandbox" and pieces[1]=="confirm" and valid_id(pieces[2]) and request.method=="POST":
         match=("payments","/sandbox/confirm/"+pieces[2],"admin")
-    if not match and len(pieces)==3 and pieces[0]=="orders" and valid_id(pieces[1]) and pieces[2]=="receipt" and request.method=="GET":
-        match=("orders","/orders/"+pieces[1]+"/receipt","client")
     if not match: raise HTTPException(404,"Ruta no permitida")
     service,target,policy=match
     identity=None;token=None
