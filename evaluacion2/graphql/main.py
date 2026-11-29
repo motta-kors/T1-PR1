@@ -4,7 +4,7 @@ import httpx
 from fastapi import FastAPI, Request, HTTPException
 from graphql import build_schema, graphql, parse, OperationType
 
-KEY=os.environ["INTERNAL_SERVICE_KEY"]
+KEY=__import__("pathlib").Path(os.environ["INTERNAL_SERVICE_KEY_FILE"]).read_text().strip() if os.getenv("INTERNAL_SERVICE_KEY_FILE") else os.environ["INTERNAL_SERVICE_KEY"]
 app=FastAPI(title="GraphQL Gateway privado",docs_url=None,redoc_url=None)
 schema=build_schema((Path(__file__).resolve().parent.parent / "docs" / "schema.graphql").read_text(encoding="utf-8"))
 
