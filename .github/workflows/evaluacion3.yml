@@ -1,7 +1,7 @@
 name: Unidad 3 - Validacion integrada
 on:
   push:
-    branches: [evaluacion-3]
+    branches: [evaluacion-2, evaluacion-3]
   workflow_dispatch:
 permissions:
   contents: read

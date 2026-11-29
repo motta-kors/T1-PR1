@@ -131,3 +131,31 @@ test('P06 límites GraphQL y recuperación',async({page,request},info)=>{
  await info.attach('graphql',{body:JSON.stringify({limit:400,valid:200}),contentType:'application/json'});
  await page.screenshot({path:info.outputPath('E06.png')});
 });
+
+test('P07 comprobante y panel protegido',async({page,request},info)=>{
+ const item=await seed(request);
+ await page.goto('/tienda-segura.php');
+ const a=await client(page);
+ await expect(page.locator('#admin-panel')).toBeHidden();
+ const card=page.locator('#catalogo .card').filter({hasText:item.name});
+ await card.getByRole('button',{name:'Pedir helados'}).click();
+ await expect(page.locator('#estado')).toContainText('Pago pending');
+ const token=await login(request,a.email,a.password);
+ const order=(await (await request.get(api+'/orders',{headers:headers(token)})).json()).find(o=>o.product_id===item.id);
+ const admin=await login(request,process.env.ADMIN_EMAIL,process.env.ADMIN_PASSWORD);
+ expect((await request.post(api+'/sandbox/confirm/'+order.id,{headers:headers(admin),data:{}})).status()).toBe(200);
+ await page.locator('#recargar').click();
+ const row=page.locator('#pedidos li').filter({hasText:order.id});
+ await expect(row).toContainText('paid');
+ const downloaded=page.waitForEvent('download');
+ await row.getByRole('button',{name:'Descargar comprobante'}).click();
+ expect((await downloaded).suggestedFilename()).toBe('gelato-'+order.id+'.txt');
+ await page.screenshot({path:info.outputPath('E07-comprobante.png')});
+ await page.locator('#salir').click();
+ await page.locator('#login [name=email]').fill(process.env.ADMIN_EMAIL);
+ await page.locator('#login [name=password]').fill(process.env.ADMIN_PASSWORD);
+ await page.locator('#login button').click();
+ await expect(page.locator('#admin-panel')).toBeVisible();
+ await expect(page.locator('#ventas')).toContainText('Ventas pagadas:');
+ await page.screenshot({path:info.outputPath('E07-admin.png')});
+});
