@@ -1,0 +1,4 @@
+# Arquitectura y decisiones
+Navegador PHP/JS -> API Gateway -> auth, clients, inventory, orders, payments, GraphQL. GraphQL agrega orders + inventory; orders reserva stock; payments confirma orders; auth crea perfil clients. Servicios privados en red Docker y SQLite por servicio. Pagos son doble local, no interoperabilidad bancaria.
+ADR: conservar REST y GraphQL; gRPC/analítica no aplican provisionalmente por ausencia de requisito de streaming o agregación analítica masiva; confirmar con caso oficial. No afirmar rendimiento sin medición.
+Secretos: archivo local generado y montado por Docker Compose en servicios autorizados; es administración local de secretos, no Vault/KMS ni rotación automática. No versionar valores. Rotación mediante reemplazo y reinicio coordinado. No exponer claves en evidencias.
