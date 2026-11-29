@@ -8,14 +8,15 @@ on:
 
 jobs:
   backend:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: Configure temporary local secret
         working-directory: evaluacion2
         run: |
-          echo "INTERNAL_SERVICE_KEY=$(openssl rand -hex 32)" > .env
+          umask 077
+          openssl rand -hex 32 > .internal-key
       - name: Build and start services
         working-directory: evaluacion2
         run: docker compose up --build -d --wait
@@ -31,9 +32,32 @@ jobs:
       - name: Install testing dependencies
         run: python -m pip install -r evaluacion2/tests/requirements.txt
       - name: Execute functional and security tests
-        run: python -m pytest evaluacion2/tests -v
+        run: |
+          mkdir -p /tmp/ev2-evidence
+          python -m pytest evaluacion2/tests -v --junitxml=/tmp/ev2-evidence/api.xml
       - name: Measure REST load
-        run: python evaluacion2/tests/load_test.py --requests 100 --concurrency 5
+        run: |
+          set -o pipefail
+          mkdir -p /tmp/ev2-evidence
+          docker stats --format '{{json .}}' > /tmp/ev2-evidence/resources.jsonl &
+          sampler=$!
+          trap 'kill "$sampler" 2>/dev/null || true' EXIT
+          python evaluacion2/tests/load_test.py --requests 200 --concurrency 10 | tee /tmp/ev2-evidence/load.txt
+          python evaluacion2/tests/load_test.py --requests 400 --concurrency 20 | tee -a /tmp/ev2-evidence/load.txt
+      - name: Capture CPU and memory
+        if: always()
+        run: docker stats --no-stream
+      - name: Record evidence context
+        if: always()
+        run: |
+          mkdir -p /tmp/ev2-evidence
+          git rev-parse HEAD > /tmp/ev2-evidence/commit.txt
+          date -u --iso-8601=seconds > /tmp/ev2-evidence/time.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-${{ github.sha }}
+          path: /tmp/ev2-evidence
       - name: Containers and service logs
         if: always()
         working-directory: evaluacion2

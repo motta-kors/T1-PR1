@@ -43,3 +43,45 @@ Producto "1" --> "0..*" Pedido : referenciado por
 Pedido "1" --> "0..1" Reserva : reserva
 Pedido "1" --> "0..1" Pago : pago
 Producto "1" --> "0..*" Reserva : stock reservado
+
+class CatalogService {
+ <<service>>
+ +S01_list()
+ +S02_get()
+ +S03_create()
+ +S04_update()
+ +S05_disable()
+}
+class AuthService {
+ <<service>>
+ +S06_register()
+ +S07_login()
+ +S08_logout()
+}
+class ClientService {
+ <<service>>
+ +S09_profile()
+}
+class OrderService {
+ <<service>>
+ +S10_create()
+ +S11_list()
+ +S12_get()
+ +S13_cancel()
+}
+class PaymentService {
+ <<service>>
+ +S14_start()
+ +S15_confirmSandbox()
+}
+class GraphQLService {
+ <<service>>
+ +S16_myOrders()
+}
+CatalogService ..> Producto
+AuthService ..> Usuario
+ClientService ..> Perfil
+OrderService ..> Pedido
+PaymentService ..> Pago
+GraphQLService ..> Pedido
+GraphQLService ..> Producto
