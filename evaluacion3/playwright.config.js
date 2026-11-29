@@ -1,0 +1,2 @@
+const {defineConfig}=require('@playwright/test');
+module.exports=defineConfig({testDir:'./tests',repeatEach:2,workers:1,retries:0,reporter:[['list'],['json',{outputFile:'evidencias/results.json'}]],use:{baseURL:'http://localhost:8081',trace:'off',video:'off',screenshot:'off'},projects:[{name:'desktop',use:{viewport:{width:1280,height:800}}},{name:'mobile-emulated',use:{viewport:{width:390,height:844},isMobile:true,hasTouch:true}}]});
