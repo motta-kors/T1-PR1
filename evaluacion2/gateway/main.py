@@ -39,7 +39,7 @@ ROUTES={
     ("POST","/api/v1/auth/login"):("auth","/login","public"),
     ("POST","/api/v1/auth/logout"):("auth","/logout","client"),
     ("POST","/api/v1/products"):("inventory","/products","admin"),
-    ("GET","/api/v1/admin/sales"):("orders","/admin/sales","admin"),
+    ("GET","/api/v1/admin/sales"):("orders","/reports/sales","admin"),
     ("POST","/api/v1/graphql"):("graphql","/graphql","client"),
 }
 async def upstream(service,method,path,body=None,identity=None,token=None):

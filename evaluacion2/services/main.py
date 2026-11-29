@@ -232,13 +232,13 @@ if SERVICE=="orders":
         with conn() as c:
             rows=c.execute("SELECT status,COUNT(*) AS count,COALESCE(SUM(total),0) AS total FROM orders GROUP BY status").fetchall()
         counts={r["status"]:r["count"] for r in rows}
-        return {"orders":sum(counts.values()),"paid":counts.get("paid",0),"pending":counts.get("pending",0),"cancelled":counts.get("cancelled",0),"sales_clp":sum(r["total"] for r in rows if r["status"]=="paid")}
+        return {"orders":sum(counts.values()),"paid":counts.get("paid",0),"pending":counts.get("pending",0),"cancelled":counts.get("cancelled",0),"sales_clp":sum(r["total"] for r in rows if r["status"]=="paid"),"orders_paid":counts.get("paid",0),"total_clp":sum(r["total"] for r in rows if r["status"]=="paid")}
 
     @app.get("/orders/{oid}/receipt")
     async def receipt(oid:str,x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
         order=get_order(oid,x_internal_key,x_user_id,x_user_role)
         if order["status"]!="paid": raise HTTPException(409,"El pedido no está pagado")
-        return {"merchant":"Gelato Artesanal","order_id":oid,"product_id":order["product_id"],"quantity":order["quantity"],"total_clp":order["total"],"status":"paid","notice":"Comprobante comercial simulado, no tributario"}
+        return {"merchant":"Gelato Artesanal","order_id":oid,"product_id":order["product_id"],"quantity":order["quantity"],"total_clp":order["total"],"status":"paid","notice":"Comprobante comercial simulado, no tributario","document_type":"Comprobante comercial simulado, no tributario"}
 
     @app.post("/orders",status_code=201)
     async def create_order(p:Order,x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
