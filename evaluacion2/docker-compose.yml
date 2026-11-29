@@ -96,7 +96,21 @@ services:
     environment:
       API_GATEWAY_URL: http://gateway:8000
     volumes:
-      - ../:/site:ro
+      - ../index.php:/site/index.php:ro
+      - ../productos.php:/site/productos.php:ro
+      - ../empresa.php:/site/empresa.php:ro
+      - ../servicios.php:/site/servicios.php:ro
+      - ../contactos.php:/site/contactos.php:ro
+      - ../tienda-segura.php:/site/tienda-segura.php:ro
+      - ../tienda-segura.js:/site/tienda-segura.js:ro
+      - ../style.css:/site/style.css:ro
+      - ../Estilo.css:/site/Estilo.css:ro
+      - ../colores.css:/site/colores.css:ro
+      - ../guardarProducto.php:/site/guardarProducto.php:ro
+      - ../obtenerProductos.php:/site/obtenerProductos.php:ro
+      - ../api:/site/api:ro
+      - ../css:/site/css:ro
+      - ../js:/site/js:ro
     command: ["php","-S","0.0.0.0:8081","-t","/site"]
     ports:
       - "127.0.0.1:8081:8081"

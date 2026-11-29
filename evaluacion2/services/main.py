@@ -1,6 +1,7 @@
 import os, sqlite3, secrets, hashlib, time
 from pathlib import Path
-from uuid import uuid4
+from uuid import uuid4, uuid5, UUID, NAMESPACE_URL
+from tracing import install_trace, operation_id
 from contextlib import contextmanager
 import httpx
 from fastapi import FastAPI, HTTPException, Header
@@ -11,6 +12,7 @@ KEY = __import__("pathlib").Path(os.environ["INTERNAL_SERVICE_KEY_FILE"]).read_t
 DB = Path("/data") / f"{SERVICE}.db"
 URL = {n: f"http://{n}:8000" for n in ("auth","inventory","orders","clients","payments")}
 app = FastAPI(title=f"{SERVICE} (privado)", docs_url=None, redoc_url=None)
+install_trace(app,SERVICE)
 
 @contextmanager
 def conn():
@@ -34,7 +36,9 @@ def setup():
         if SERVICE=="clients": c.execute("CREATE TABLE IF NOT EXISTS profiles(user_id TEXT PRIMARY KEY,email TEXT,name TEXT)")
         if SERVICE=="inventory":
             c.execute("CREATE TABLE IF NOT EXISTS products(id TEXT PRIMARY KEY,name TEXT NOT NULL,price INTEGER NOT NULL,stock INTEGER NOT NULL,active INTEGER DEFAULT 1)")
-            c.execute("CREATE TABLE IF NOT EXISTS reservations(order_id TEXT PRIMARY KEY,product_id TEXT NOT NULL,quantity INTEGER NOT NULL)")
+            c.execute("CREATE TABLE IF NOT EXISTS reservations(order_id TEXT PRIMARY KEY,product_id TEXT NOT NULL,quantity INTEGER NOT NULL,unit_price INTEGER)")
+            if "unit_price" not in {r["name"] for r in c.execute("PRAGMA table_info(reservations)")}:
+                c.execute("ALTER TABLE reservations ADD COLUMN unit_price INTEGER")
         if SERVICE=="orders": c.execute("CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,product_id TEXT NOT NULL,quantity INTEGER NOT NULL,total INTEGER NOT NULL,status TEXT NOT NULL)")
         if SERVICE=="payments": c.execute("CREATE TABLE IF NOT EXISTS payments(id TEXT PRIMARY KEY,order_id TEXT UNIQUE,amount INTEGER,status TEXT)")
 
@@ -49,7 +53,7 @@ def hash_password(pw,salt): return hashlib.scrypt(pw.encode(),salt=bytes.fromhex
 async def request_internal(service,method,path,body=None,user="system",role="admin"):
     try:
         async with httpx.AsyncClient(timeout=5) as client:
-            r=await client.request(method,URL[service]+path,json=body,headers={"x-internal-key":KEY,"x-user-id":user,"x-user-role":role})
+            r=await client.request(method,URL[service]+path,json=body,headers={"x-internal-key":KEY,"x-user-id":user,"x-user-role":role,"x-operation-id":operation_id.get()})
     except httpx.RequestError: raise HTTPException(503,"Dependencia no disponible")
     if r.status_code>=400:
         try: msg=r.json().get("detail","Error del servicio")
@@ -74,6 +78,7 @@ class Order(BaseModel):
     model_config = ConfigDict(extra="forbid")
     product_id: str
     quantity: int=Field(ge=1,le=50)
+    purchase_key: UUID | None = None
 class Reserve(BaseModel):
     order_id: str
     product_id: str
@@ -178,17 +183,26 @@ if SERVICE=="inventory":
     def reserve(p:Reserve,x_internal_key:str=Header(default="")):
         verify(x_internal_key)
         with conn() as c:
+            c.execute("BEGIN IMMEDIATE")
             exists=c.execute("SELECT * FROM reservations WHERE order_id=?",(p.order_id,)).fetchone()
-            if exists: raise HTTPException(409,"Reserva duplicada")
+            if exists:
+                if exists["product_id"]!=p.product_id or exists["quantity"]!=p.quantity:
+                    raise HTTPException(409,"Reserva incompatible")
+                if exists["unit_price"] is None:
+                    raise HTTPException(409,"Reserva histórica sin precio")
+                return {"reserved":True,"unit_price":exists["unit_price"]}
+            product=c.execute("SELECT price FROM products WHERE id=? AND active=1",(p.product_id,)).fetchone()
+            if not product: raise HTTPException(404,"Producto no encontrado")
             r=c.execute("UPDATE products SET stock=stock-? WHERE id=? AND active=1 AND stock>=?",(p.quantity,p.product_id,p.quantity))
             if not r.rowcount: raise HTTPException(409,"Stock insuficiente")
-            c.execute("INSERT INTO reservations VALUES(?,?,?)",(p.order_id,p.product_id,p.quantity))
-        return {"reserved":True}
+            c.execute("INSERT INTO reservations(order_id,product_id,quantity,unit_price) VALUES(?,?,?,?)",(p.order_id,p.product_id,p.quantity,product["price"]))
+            return {"reserved":True,"unit_price":product["price"]}
 
     @app.post("/release/{order_id}")
     def release(order_id:str,x_internal_key:str=Header(default="")):
         verify(x_internal_key)
         with conn() as c:
+            c.execute("BEGIN IMMEDIATE")
             r=c.execute("SELECT * FROM reservations WHERE order_id=?",(order_id,)).fetchone()
             if r:
                 c.execute("UPDATE products SET stock=stock+? WHERE id=?",(r["quantity"],r["product_id"]))
@@ -200,15 +214,26 @@ if SERVICE=="orders":
     async def create_order(p:Order,x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
         verify(x_internal_key)
         if not x_user_id: raise HTTPException(401,"Sesión requerida")
-        product=await request_internal("inventory","GET",f"/products/{p.product_id}")
-        oid=str(uuid4())
-        await request_internal("inventory","POST","/reserve",{"order_id":oid,"product_id":p.product_id,"quantity":p.quantity})
-        try:
-            with conn() as c: c.execute("INSERT INTO orders VALUES(?,?,?,?,?,?)",(oid,x_user_id,p.product_id,p.quantity,product["price"]*p.quantity,"pending"))
-        except Exception:
-            await request_internal("inventory","POST",f"/release/{oid}")
-            raise
-        return {"id":oid,"status":"pending","total":product["price"]*p.quantity}
+        try: product_id=str(UUID(p.product_id))
+        except ValueError: raise HTTPException(422,"Producto inválido")
+        # UUID determinista por cuenta y clave; el precio se fija al reservar stock.
+        oid=str(uuid5(NAMESPACE_URL,"gelato/order/"+x_user_id+"/"+str(p.purchase_key))) if p.purchase_key else str(uuid4())
+        def result(existing):
+            if existing["product_id"]!=product_id or existing["quantity"]!=p.quantity:
+                raise HTTPException(409,"Clave de compra reutilizada con otros datos")
+            return {"id":oid,"status":existing["status"],"total":existing["total"]}
+        with conn() as c:
+            existing=c.execute("SELECT * FROM orders WHERE id=? AND user_id=?",(oid,x_user_id)).fetchone()
+        if existing: return result(existing)
+        reservation=await request_internal("inventory","POST","/reserve",{"order_id":oid,"product_id":product_id,"quantity":p.quantity})
+        total=reservation["unit_price"]*p.quantity
+        # Inserción única: reintentos simultáneos comparten reserva y pedido.
+        with conn() as c:
+            c.execute("BEGIN IMMEDIATE")
+            c.execute("INSERT OR IGNORE INTO orders VALUES(?,?,?,?,?,?)",(oid,x_user_id,product_id,p.quantity,total,"pending"))
+            existing=c.execute("SELECT * FROM orders WHERE id=? AND user_id=?",(oid,x_user_id)).fetchone()
+            if not existing: raise HTTPException(409,"No se pudo registrar el pedido")
+            return result(existing)
 
     @app.get("/orders")
     def my_orders(x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
@@ -228,21 +253,33 @@ if SERVICE=="orders":
         if r["user_id"]!=x_user_id and x_user_role!="admin": raise HTTPException(403,"Pedido ajeno")
         return obj(r)
 
+    @app.get("/orders/{oid}/receipt")
+    def receipt(oid:str,x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
+        order=get_order(oid,x_internal_key,x_user_id,x_user_role)
+        if order["status"]!="paid": raise HTTPException(409,"Comprobante disponible después del pago")
+        return {"receipt_id":oid,"order_id":oid,"product_id":order["product_id"],"quantity":order["quantity"],"total_clp":order["total"],"status":"paid","document_type":"Comprobante comercial simulado; no tributario"}
+
+    @app.get("/admin/sales")
+    def sales(x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
+        verify(x_internal_key,x_user_id,x_user_role,True)
+        with conn() as c:
+            totals=c.execute("SELECT COUNT(*) AS orders_paid, COALESCE(SUM(total),0) AS total_clp FROM orders WHERE status='paid'").fetchone()
+            pending=c.execute("SELECT COUNT(*) FROM orders WHERE status='pending'").fetchone()[0]
+        return {**dict(totals),"orders_pending":pending,"mode":"sandbox"}
+
     @app.post("/orders/{oid}/cancel")
     async def cancel(oid:str,x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
         verify(x_internal_key)
         current=get_order(oid,x_internal_key,x_user_id,x_user_role)
-        if current["status"]!="pending": raise HTTPException(409,"No se puede anular")
+        if current["status"] not in ("pending","cancelling"): raise HTTPException(409,"No se puede anular")
         # Transición atómica pending -> cancelling: impide competir con paid.
-        with conn() as c:
-            changed=c.execute("UPDATE orders SET status='cancelling' WHERE id=? AND status='pending'",(oid,))
-            if not changed.rowcount: raise HTTPException(409,"Pedido ya modificado")
-        try:
-            await request_internal("inventory","POST",f"/release/{oid}")
-        except Exception:
+        if current["status"]=="pending":
             with conn() as c:
-                c.execute("UPDATE orders SET status='pending' WHERE id=? AND status='cancelling'",(oid,))
-            raise
+                changed=c.execute("UPDATE orders SET status='cancelling' WHERE id=? AND status='pending'",(oid,))
+                if not changed.rowcount: raise HTTPException(409,"Pedido ya modificado")
+        # Si la dependencia falla, conservar cancelling: reintentar no duplica stock
+        # ni permite pagar un pedido cuya reserva podría haberse liberado.
+        await request_internal("inventory","POST",f"/release/{oid}")
         with conn() as c:
             c.execute("UPDATE orders SET status='cancelled' WHERE id=? AND status='cancelling'",(oid,))
         return {"status":"cancelled"}
@@ -267,6 +304,7 @@ if SERVICE=="payments":
         order=await request_internal("orders","GET",f"/orders/{oid}",user=x_user_id,role=x_user_role)
         if order["status"]!="pending": raise HTTPException(409,"Pedido no pagable")
         with conn() as c:
+            c.execute("BEGIN IMMEDIATE")
             existing=c.execute("SELECT * FROM payments WHERE order_id=?",(oid,)).fetchone()
             if existing: return obj(existing)
             pay_id=str(uuid4())

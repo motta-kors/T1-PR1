@@ -1,4 +1,5 @@
 import os, secrets
+from tracing import install_trace, operation_id
 from uuid import UUID
 import httpx
 from fastapi import FastAPI, HTTPException, Request
@@ -8,7 +9,8 @@ from fastapi.responses import JSONResponse, Response
 KEY=__import__("pathlib").Path(os.environ["INTERNAL_SERVICE_KEY_FILE"]).read_text().strip() if os.getenv("INTERNAL_SERVICE_KEY_FILE") else os.environ["INTERNAL_SERVICE_KEY"]
 HOSTS={x:f"http://{x}:8000" for x in ("auth","inventory","orders","clients","payments","graphql")}
 app=FastAPI(title="Gelato Artesanal - API Gateway",version="2.0")
-app.add_middleware(CORSMiddleware,allow_origins=[x.strip() for x in os.getenv("FRONTEND_ORIGIN","http://localhost:8081").split(",")],allow_methods=["GET","POST","PUT","DELETE"],allow_headers=["Authorization","Content-Type"])
+app.add_middleware(CORSMiddleware,allow_origins=[x.strip() for x in os.getenv("FRONTEND_ORIGIN","http://localhost:8081").split(",")],allow_methods=["GET","POST","PUT","DELETE"],allow_headers=["Authorization","Content-Type"],expose_headers=["X-Operation-ID"])
+install_trace(app,"gateway",public=True)
 
 # Lista cerrada: el navegador no elige destinos internos, políticas ni cabeceras de identidad.
 ROUTES={
@@ -20,10 +22,11 @@ ROUTES={
     ("POST","/api/v1/auth/login"):("auth","/login","public"),
     ("POST","/api/v1/auth/logout"):("auth","/logout","client"),
     ("POST","/api/v1/products"):("inventory","/products","admin"),
+    ("GET","/api/v1/admin/sales"):("orders","/admin/sales","admin"),
     ("POST","/api/v1/graphql"):("graphql","/graphql","client"),
 }
 async def upstream(service,method,path,body=None,identity=None,token=None):
-    headers={"x-internal-key":KEY}
+    headers={"x-internal-key":KEY,"x-operation-id":operation_id.get()}
     if identity:
         headers.update({"x-user-id":identity["user_id"],"x-user-role":identity["role"]})
     if token: body={"token":token}
@@ -43,6 +46,7 @@ async def who(request):
     token=authorization[7:].strip()
     if not token: raise HTTPException(401,"Token requerido")
     r=await upstream("auth","POST","/introspect",{"token":token})
+    if r.status_code>=500: raise HTTPException(503,"Autenticación temporalmente no disponible")
     data=__import__("json").loads(r.body)
     if not data.get("active"): raise HTTPException(401,"Sesión inválida o expirada")
     return data,token
@@ -64,6 +68,8 @@ async def gateway(remaining:str,request:Request):
         if request.method in ("PUT","DELETE"): match=("inventory","/products/"+pieces[1],"admin")
     if not match and len(pieces)==2 and pieces[0]=="orders" and valid_id(pieces[1]) and request.method=="GET":
         match=("orders","/orders/"+pieces[1],"client")
+    if not match and len(pieces)==3 and pieces[0]=="orders" and valid_id(pieces[1]) and pieces[2]=="receipt" and request.method=="GET":
+        match=("orders","/orders/"+pieces[1]+"/receipt","client")
     if not match and len(pieces)==3 and pieces[0]=="orders" and valid_id(pieces[1]) and pieces[2]=="cancel" and request.method=="POST":
         match=("orders","/orders/"+pieces[1]+"/cancel","client")
     if not match and len(pieces)==2 and pieces[0]=="payments" and valid_id(pieces[1]) and request.method=="POST":
