@@ -2,7 +2,7 @@
 <html lang="es">
 
 <head>
-    <title>Minecraft Web</title>
+    <title>Gelato Artesanal</title>
 
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -24,7 +24,7 @@
 
         <div class="container-fluid">
 
-            <a class="navbar-brand" href="index.php">Logo</a>
+            <a class="navbar-brand" href="index.php">Gelato Artesanal</a>
 
             <button class="navbar-toggler"
                     type="button"
@@ -81,7 +81,7 @@
                     </li>
 
                     <li class="nav-item">
-                        <a class="nav-link" href="productos.php">
+                        <a class="nav-link" href="tienda-segura.php">
                             Productos
                         </a>
                     </li>
@@ -96,14 +96,7 @@
 
             </div>
 
-            <button type="button"
-                    class="btn btn-outline-info"
-                    data-bs-toggle="modal"
-                    data-bs-target="#myModal">
-
-                Acceder
-
-            </button>
+            <a class="btn btn-outline-info" href="tienda-segura.php#login">Acceder a mi cuenta</a>
 
         </div>
 
@@ -114,15 +107,15 @@
     <div class="container-fluid p-4"
          style="background-color: turquoise; min-height: 500px;">
 
-        <h1>Pagina Principal</h1>
+        <h1>Helados artesanales</h1>
 
-        <p>Bienvenido a Minecraft Web</p>
+        <p>Bienvenido a Gelato Artesanal</p>
 
         <a href="empresa.php">Ir a Empresa</a><br>
 
         <a href="servicios.php">Ir a Servicios</a><br>
 
-        <a href="productos.php">Ir a Productos</a><br>
+        <a href="tienda-segura.php">Ir a Productos</a><br>
         <a href="tienda-segura.php">Tienda y pedidos seguros</a><br>
 
         <a href="contactos.php">Ir a Contacto</a><br>
@@ -139,7 +132,7 @@
 
             <div class="col-4 text-center text-white">
 
-                <strong>MiEmpresa@2026</strong>
+                <strong>Gelato Artesanal · 2026</strong>
 
             </div>
 
@@ -175,54 +168,7 @@
                 <!-- Modal body -->
                 <div class="modal-body">
 
-                    <form action="empresa.php">
-
-                        <div class="mb-3">
-
-                            <label for="email" class="form-label">
-                                Email:
-                            </label>
-
-                            <input type="email"
-                                   class="form-control"
-                                   id="email"
-                                   placeholder="Ingrese su email"
-                                   name="email">
-
-                        </div>
-
-                        <div class="mb-3">
-
-                            <label for="pwd" class="form-label">
-                                Password:
-                            </label>
-
-                            <input type="password"
-                                   class="form-control"
-                                   id="pwd"
-                                   placeholder="Ingrese su password"
-                                   name="pswd">
-
-                        </div>
-
-                        <div class="form-check mb-3">
-
-                            <input class="form-check-input"
-                                   type="checkbox"
-                                   id="remember"
-                                   name="remember">
-
-                            <label class="form-check-label" for="remember">
-                                Recordarme
-                            </label>
-
-                        </div>
-
-                        <button type="submit" class="btn btn-primary">
-                            Login
-                        </button>
-
-                    </form>
+                    <a href="tienda-segura.php#login">Iniciar sesión de forma segura</a>
 
                 </div>
 
