@@ -4,7 +4,11 @@ from uuid import uuid4, uuid5, UUID, NAMESPACE_URL
 from tracing import install_trace, operation_id
 from contextlib import contextmanager
 import httpx
-from fastapi import FastAPI, HTTPException, Header
+from fastapi import FastAPI, HTTPException, Header, Request
+from contextvars import ContextVar
+import logging
+operation_id = ContextVar("operation_id", default="")
+log = logging.getLogger("uvicorn.error")
 from pydantic import BaseModel, Field, ConfigDict
 
 SERVICE = os.environ["SERVICE"]
@@ -13,6 +17,18 @@ DB = Path("/data") / f"{SERVICE}.db"
 URL = {n: f"http://{n}:8000" for n in ("auth","inventory","orders","clients","payments")}
 app = FastAPI(title=f"{SERVICE} (privado)", docs_url=None, redoc_url=None)
 install_trace(app,SERVICE)
+
+@app.middleware("http")
+async def trace(request: Request, call_next):
+    op = request.headers.get("x-operation-id", "")
+    marker = operation_id.set(op)
+    try:
+        response = await call_next(request)
+        if op:
+            log.info("operation_id=%s service=%s method=%s status=%s", op, SERVICE, request.method, response.status_code)
+        return response
+    finally:
+        operation_id.reset(marker)
 
 @contextmanager
 def conn():
@@ -112,7 +128,7 @@ if SERVICE=="auth":
                 raise HTTPException(401,"Credenciales inválidas")
             token=secrets.token_urlsafe(32)
             c.execute("INSERT INTO tokens VALUES(?,?,?)",(hashlib.sha256(token.encode()).hexdigest(),u["id"],int(time.time())+1800))
-        return {"access_token":token,"token_type":"bearer","expires_in":1800}
+        return {"access_token":token,"token_type":"bearer","expires_in":1800,"role":u["role"]}
 
     @app.post("/introspect")
     def introspect(p:dict,x_internal_key:str=Header(default="")):
@@ -210,6 +226,20 @@ if SERVICE=="inventory":
         return {"released":bool(r)}
 
 if SERVICE=="orders":
+    @app.get("/reports/sales")
+    def sales_report(x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
+        verify(x_internal_key,x_user_id,x_user_role,True)
+        with conn() as c:
+            rows=c.execute("SELECT status,COUNT(*) AS count,COALESCE(SUM(total),0) AS total FROM orders GROUP BY status").fetchall()
+        counts={r["status"]:r["count"] for r in rows}
+        return {"orders":sum(counts.values()),"paid":counts.get("paid",0),"pending":counts.get("pending",0),"cancelled":counts.get("cancelled",0),"sales_clp":sum(r["total"] for r in rows if r["status"]=="paid")}
+
+    @app.get("/orders/{oid}/receipt")
+    async def receipt(oid:str,x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
+        order=get_order(oid,x_internal_key,x_user_id,x_user_role)
+        if order["status"]!="paid": raise HTTPException(409,"El pedido no está pagado")
+        return {"merchant":"Gelato Artesanal","order_id":oid,"product_id":order["product_id"],"quantity":order["quantity"],"total_clp":order["total"],"status":"paid","notice":"Comprobante comercial simulado, no tributario"}
+
     @app.post("/orders",status_code=201)
     async def create_order(p:Order,x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
         verify(x_internal_key)

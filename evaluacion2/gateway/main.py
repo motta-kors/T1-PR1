@@ -1,6 +1,10 @@
 import os, secrets
 from tracing import install_trace, operation_id
-from uuid import UUID
+from uuid import UUID, uuid4
+from contextvars import ContextVar
+import logging
+operation_id = ContextVar('operation_id', default='')
+log = logging.getLogger('uvicorn.error')
 import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,8 +16,21 @@ app=FastAPI(title="Gelato Artesanal - API Gateway",version="2.0")
 app.add_middleware(CORSMiddleware,allow_origins=[x.strip() for x in os.getenv("FRONTEND_ORIGIN","http://localhost:8081").split(",")],allow_methods=["GET","POST","PUT","DELETE"],allow_headers=["Authorization","Content-Type"],expose_headers=["X-Operation-ID"])
 install_trace(app,"gateway",public=True)
 
+@app.middleware("http")
+async def trace(request: Request, call_next):
+    op=str(uuid4())
+    marker=operation_id.set(op)
+    try:
+        response=await call_next(request)
+        response.headers["X-Operation-ID"]=op
+        log.info("operation_id=%s service=gateway method=%s status=%s",op,request.method,response.status_code)
+        return response
+    finally:
+        operation_id.reset(marker)
+
 # Lista cerrada: el navegador no elige destinos internos, políticas ni cabeceras de identidad.
 ROUTES={
+    ("GET","/api/v1/reports/sales"):("orders","/reports/sales","admin"),
     ("GET","/api/v1/products"):("inventory","/products","public"),
     ("GET","/api/v1/me"):("clients","/me","client"),
     ("GET","/api/v1/orders"):("orders","/orders","client"),
@@ -47,6 +64,7 @@ async def who(request):
     if not token: raise HTTPException(401,"Token requerido")
     r=await upstream("auth","POST","/introspect",{"token":token})
     if r.status_code>=500: raise HTTPException(503,"Autenticación temporalmente no disponible")
+    if r.status_code>=500: raise HTTPException(503,"Autenticación temporalmente no disponible")
     data=__import__("json").loads(r.body)
     if not data.get("active"): raise HTTPException(401,"Sesión inválida o expirada")
     return data,token
@@ -76,6 +94,8 @@ async def gateway(remaining:str,request:Request):
         match=("payments","/payments/"+pieces[1],"client")
     if not match and len(pieces)==3 and pieces[0]=="sandbox" and pieces[1]=="confirm" and valid_id(pieces[2]) and request.method=="POST":
         match=("payments","/sandbox/confirm/"+pieces[2],"admin")
+    if not match and len(pieces)==3 and pieces[0]=="orders" and valid_id(pieces[1]) and pieces[2]=="receipt" and request.method=="GET":
+        match=("orders","/orders/"+pieces[1]+"/receipt","client")
     if not match: raise HTTPException(404,"Ruta no permitida")
     service,target,policy=match
     identity=None;token=None

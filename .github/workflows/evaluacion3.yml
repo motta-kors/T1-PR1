@@ -1,0 +1,60 @@
+name: Unidad 3 - Validacion integrada
+on:
+  push:
+    branches: [evaluacion-2, evaluacion-3]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare local secret
+        run: python evaluacion3/scripts/prepare.py
+      - name: Start stack
+        working-directory: evaluacion2
+        run: docker compose up --build -d --wait
+      - name: Provision fictitious administrator
+        working-directory: evaluacion2
+        run: |
+          pw="$(openssl rand -hex 24)"
+          echo "::add-mask::$pw"
+          echo "ADMIN_PASSWORD=$pw" >> "$GITHUB_ENV"
+          echo "ADMIN_EMAIL=admin@example.test" >> "$GITHUB_ENV"
+          ADMIN_EMAIL=admin@example.test ADMIN_PASSWORD="$pw" docker compose exec -T -e ADMIN_EMAIL -e ADMIN_PASSWORD auth python -m services.provision_admin
+      - name: API regression
+        run: |
+          python -m pip install -r evaluacion2/tests/requirements.txt
+          mkdir -p evaluacion3/evidencias
+          python -m pytest evaluacion2/tests -v --junitxml=evaluacion3/evidencias/api.xml
+      - name: Install browser
+        working-directory: evaluacion3
+        run: |
+          npm install
+          npx playwright install --with-deps chromium
+      - name: Browser tests
+        working-directory: evaluacion3
+        run: npm test
+      - name: Record context
+        if: always()
+        run: |
+          mkdir -p evaluacion3/evidencias
+          git rev-parse HEAD > evaluacion3/evidencias/commit.txt
+          date -u --iso-8601=seconds > evaluacion3/evidencias/time.txt
+          docker compose -f evaluacion2/docker-compose.yml ps > evaluacion3/evidencias/containers.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unidad3-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            evaluacion3/evidencias/
+            evaluacion3/test-results/
+      - name: Stop isolated stack
+        if: always()
+        working-directory: evaluacion2
+        run: docker compose down -v
