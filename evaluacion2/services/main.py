@@ -7,7 +7,7 @@ from fastapi import FastAPI, HTTPException, Header
 from pydantic import BaseModel, Field, ConfigDict
 
 SERVICE = os.environ["SERVICE"]
-KEY = os.environ["INTERNAL_SERVICE_KEY"]
+KEY = __import__("pathlib").Path(os.environ["INTERNAL_SERVICE_KEY_FILE"]).read_text().strip() if os.getenv("INTERNAL_SERVICE_KEY_FILE") else os.environ["INTERNAL_SERVICE_KEY"]
 DB = Path("/data") / f"{SERVICE}.db"
 URL = {n: f"http://{n}:8000" for n in ("auth","inventory","orders","clients","payments")}
 app = FastAPI(title=f"{SERVICE} (privado)", docs_url=None, redoc_url=None)
