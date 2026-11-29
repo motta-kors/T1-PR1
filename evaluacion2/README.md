@@ -166,8 +166,8 @@ Solo Query, una operación, máximo 1.800 caracteres, profundidad 5, nodos 40. E
 **Decisión provisional:** REST interno entre servicios; STOMP y gRPC no implementados, porque no existe un requisito de streaming acreditado. No se requiere analítica separada para una consulta de pocos pedidos.
 **Consecuencias:** menos complejidad, pero deben medirse latencia p95, throughput, errores, CPU y memoria con carga reproducible antes de justificar formalmente no aplicar gRPC/analítica.
 
-## Módulo 10: evidencia pendiente y limitaciones
-Implementación inicial del backend, frontend opcional, despliegue y pruebas automatizadas incluidas. Existe evidencia histórica de CI en [ci-results.md](docs/ci-results.md). La rama semana-14 requiere una nueva ejecución; faltan mediciones de CPU y memoria y confirmar el número del caso. Para pagos reales se necesitaría proveedor de pago, webhook autenticado, reconciliación y garantías transaccionales; el simulador no debe presentarse como integración bancaria.
+## Módulo 10: evidencia de ejecución y limitaciones
+Implementación inicial del backend, frontend opcional, despliegue y pruebas automatizadas incluidas. La ejecución del 29-11-2026 aprobó 10 pruebas y 600 solicitudes sin errores. Consultar [resultados de CI](docs/ci-results.md) y [matriz de evidencias](docs/evidence-template.md). Falta confirmar el caso y completar la evidencia de navegador de esta rama. Para pagos reales se necesitaría proveedor de pago, webhook autenticado, reconciliación y garantías transaccionales; el simulador no debe presentarse como integración bancaria.
 
 ## Material a presentar al profesor
 1. Capturas de `docker compose ps` y `/health`.
@@ -179,13 +179,13 @@ Implementación inicial del backend, frontend opcional, despliegue y pruebas aut
 - [Contratos, pantallas, requisitos y trazabilidad](docs/contracts-and-traceability.md)
 - [Stakeholders, seguridad, rutas y datos sensibles](docs/security-and-routes.md)
 - [ADR REST, gRPC y analítica](docs/adr-001-rest.md)
-- [Plantilla de resultados reales](docs/evidence-template.md)
+- [Matriz de resultados reales](docs/evidence-template.md)
 - [Diagramas editables](diagrams/)
 - [Pruebas adicionales de negocio](tests/test_business_flows.py)
 - [Prueba de carga reproducible](tests/load_test.py)
 - [GitHub Actions](../.github/workflows/evaluacion2-backend.yml)
 
-El proyecto está en la rama **semana-14**. Los diagramas son archivos Mermaid editables. El caso exacto entre los 40 debe confirmarse y los resultados deben medirse; esto no reemplaza evidencia de ejecución.
+El proyecto actualizado está en la rama **evaluacion-2**. Los diagramas son archivos Mermaid editables. El caso exacto entre los 40 debe confirmarse ; los resultados API medidos no reemplazan la demostración de integración completa.
 
 ## Actualización posterior
-Consultar [mejoras y procedimiento vigente](docs/mejoras-unidad2.md). El montaje de secretos Docker y la integración web de esta revisión reemplazan las instrucciones históricas incompatibles. Los resultados de CI previos no certifican esta versión.
+Consultar [mejoras y procedimiento vigente](docs/mejoras-unidad2.md). El montaje de secretos Docker y la integración web de esta revisión reemplazan las instrucciones históricas incompatibles. La versión de código ejecutada queda identificada en el informe de resultados; los cambios documentales posteriores no se presentan como nuevas mediciones.

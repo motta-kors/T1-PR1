@@ -1,4 +1,4 @@
-# Gelato Artesanal — informe técnico, semana 14
+# Gelato Artesanal — informe técnico, Unidad 2
 
 ## Alcance
 Heladería artesanal: catálogo, clientes, stock, pedidos, pagos sandbox e historial. Número oficial del caso e integrantes pendientes de confirmación. No se realizan cobros reales.
@@ -10,13 +10,13 @@ Heladería artesanal: catálogo, clientes, stock, pedidos, pagos sandbox e histo
 - [ADR de REST y alternativas](adr-001-rest.md)
 - [Diagramas editables](../diagrams/)
 - [Esquema GraphQL](schema.graphql)
-- [Resultados históricos de CI](ci-results.md)
+- [Resultados verificables de CI](ci-results.md)
 
 ## Cambios de semana 14
-Identidad Gelato Artesanal, cantidad seleccionable por producto en la tienda de demostración, rechazo de campos adicionales en pedidos y productos, esquema GraphQL externo utilizado en ejecución, workflow con captura de CPU y memoria.
+Identidad Gelato Artesanal, cantidad seleccionable por producto en la tienda de demostración, rechazo de campos adicionales en pedidos y productos, esquema GraphQL externo utilizado en ejecución, workflow con captura de CPU y memoria. La actualización de Unidad 2 incorpora Docker Secrets y aislamiento de archivos publicados por PHP.
 
 ## Validación
-Ejecutar el workflow de la rama semana-14. No trasladar resultados de semana-11 como si fueran de esta versión. Los ejemplos de catálogo son ficticios.
+La ejecución del 29-11-2026 en evaluacion-2 aprobó 10/10 pruebas y 600 solicitudes sin error. Ver [informe de resultados](ci-results.md) y [matriz de evidencias](evidence-template.md). La prueba fue posterior a la entrega; no confundir commits. Los ejemplos de catálogo son ficticios.
 
 ## Limitaciones y evolución
 El pedido aún contiene un tipo de producto por operación. Carrito de múltiples sabores, categorías, historial de transiciones, analítica, separación de módulos Python y pagos reales no forman parte de los cambios actuales. SQLite y sesiones opacas se conservan. Evaluar estos cambios según la rúbrica y mediante pruebas de regresión.
