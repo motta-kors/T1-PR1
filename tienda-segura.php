@@ -14,6 +14,7 @@
 <main class="container my-4">
 <h1>Helados artesanales y pedidos</h1><p>Catálogo de prueba integrado con los servicios privados. Los pagos son simulados: no hay cobros reales.</p>
 <div id="estado" class="alert alert-secondary" role="status">Consultando catálogo...</div>
+<p id="operation" class="small text-muted" aria-live="polite"></p>
 <div class="row g-4">
 <section class="col-lg-7"><h2 class="h4">Catálogo</h2><div id="catalogo" class="row g-3"></div></section>
 <section class="col-lg-5">
@@ -36,6 +37,7 @@
 <ul id="pedidos" class="list-group"></ul></div></div>
 <div class="card text-dark"><div class="card-body">
 <h2 class="h5">Administrar catálogo</h2>
+<button id="ventas" type="button" class="btn btn-outline-primary mb-2">Consultar ventas simuladas</button><p id="reporte" role="status"></p>
 <p class="small">Solo funciona con una cuenta de administrador creada desde el servidor.</p>
 <form id="producto" class="vstack gap-2"><input class="form-control" name="name" required placeholder="Sabor o presentación de helado">
 <input class="form-control" name="price" type="number" min="0" required placeholder="Precio en CLP">

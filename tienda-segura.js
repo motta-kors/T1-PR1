@@ -9,6 +9,7 @@ async function api(path, method="GET", body=null) {
   if (token) headers.Authorization = "Bearer " + token;
   const response = await fetch(BASE + path, {method, headers, body: body === null ? undefined : JSON.stringify(body)});
   const data = await response.json();
+  const operation=response.headers.get("X-Operation-ID"); if(operation) $("operation").textContent="Operación: "+operation;
   if(response.status===401 && token){token=null; $("perfil").textContent=""; $("pedidos").replaceChildren();}
   if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Error HTTP " + response.status);
   return data;
@@ -21,6 +22,9 @@ function element(tag,text,className="") {
   return el;
 }
 let buying=false;
+const purchaseKeys=new Map();
+function purchaseKey(id,quantity){const key=id+":"+quantity;if(!purchaseKeys.has(key))purchaseKeys.set(key,crypto.randomUUID());return purchaseKeys.get(key);}
+
 async function catalogo() {
   status("Consultando catálogo...");
   try {
@@ -49,10 +53,12 @@ async function pedir(id,quantity) {
   if (!token) {status("Primero inicia sesión.");return;}
   if(buying)return; buying=true;
   try {
-    const order=await api("/orders","POST",{product_id:id,quantity});
+    const order=await api("/orders","POST",{product_id:id,quantity,purchase_key:purchaseKey(id,quantity)});
+    if(order.status!=="pending"){purchaseKeys.delete(id+":"+quantity);await pedidos();status("El pedido ya existe: "+order.id);return;}
     const payment=await api("/payments/"+order.id,"POST",{});
     status("Pedido creado por $"+order.total.toLocaleString("es-CL")+". Pago "+payment.status+" (sandbox, sin cobro real).");
     await Promise.all([catalogo(),pedidos()]);
+    purchaseKeys.delete(id+":"+quantity);
     status("Pedido "+order.id+" · Pago "+payment.status+" (simulado)");
   } catch(err){status("Operación no completada: "+err.message+". Revisa tus pedidos antes de reintentar.");} finally {buying=false;}
 }
@@ -69,6 +75,10 @@ async function pedidos() {
         cancel.addEventListener("click",async()=>{try{await api("/orders/"+o.id+"/cancel","POST",{});await Promise.all([pedidos(),catalogo()]);}catch(err){status(err.message);}});
         li.append(cancel);const pay=element("button","Reintentar pago","btn btn-sm btn-outline-primary");pay.onclick=async()=>{try{const p=await api("/payments/"+o.id,"POST",{});status("Pago "+p.id+" · "+p.status);}catch(e){status(e.message);}};const confirmPay=element("button","Confirmar pago de prueba (admin)","btn btn-sm btn-outline-dark");confirmPay.onclick=async()=>{try{await api("/sandbox/confirm/"+o.id,"POST",{});await pedidos();}catch(e){status(e.message);}};li.append(pay,confirmPay);
       }
+      if(o.status==="paid"){
+        const receipt=element("button","Descargar comprobante","btn btn-sm btn-outline-success ms-2");receipt.onclick=async()=>{try{const r=await api("/orders/"+o.id+"/receipt");const blob=new Blob([JSON.stringify(r,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="comprobante-"+o.id+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){status(e.message);}};li.append(receipt);
+      }
+      if(o.status==="cancelling"){const resume=element("button","Reintentar anulación","btn btn-sm btn-outline-danger");resume.onclick=async()=>{try{await api("/orders/"+o.id+"/cancel","POST",{});await Promise.all([pedidos(),catalogo()]);}catch(e){status(e.message);}};li.append(resume);}
       $("pedidos").append(li);
     }
     if(!result.data.myOrders.length)$("pedidos").append(element("li","Sin pedidos.","list-group-item"));
@@ -84,7 +94,7 @@ $("login").addEventListener("submit",async event=>{
   try{const result=await api("/auth/login","POST",formData(event.target));token=result.access_token;event.target.reset();const profile=await api("/me");$("perfil").textContent=profile.name;status("Sesión iniciada.");await pedidos();}
   catch(err){status("Acceso: "+err.message);}
 });
-$("salir").addEventListener("click",async()=>{try{if(token)await api("/auth/logout","POST",{});}catch(err){}finally{token=null;$("perfil").textContent="";status("Sesión cerrada.");await pedidos();}});
+$("salir").addEventListener("click",async()=>{try{if(token)await api("/auth/logout","POST",{});}catch(err){}finally{token=null;purchaseKeys.clear();$("reporte").textContent="";$("perfil").textContent="";status("Sesión cerrada.");await pedidos();}});
 $("producto").addEventListener("submit",async event=>{
   event.preventDefault();
   const data=formData(event.target);
@@ -94,4 +104,5 @@ $("producto").addEventListener("submit",async event=>{
   }catch(err){status("Administración: "+err.message);}
 });
 $("recargar").addEventListener("click",pedidos);
+$("ventas").addEventListener("click",async()=>{try{const r=await api("/admin/sales");$("reporte").textContent=`Ventas simuladas: ${r.total_clp.toLocaleString("es-CL")} · ${r.orders_paid} pagados · ${r.orders_pending} pendientes`;}catch(e){$("reporte").textContent=e.message;}});
 catalogo();pedidos();

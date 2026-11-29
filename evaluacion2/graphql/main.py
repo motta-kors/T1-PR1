@@ -1,4 +1,5 @@
 import os
+from tracing import install_trace, operation_id
 from pathlib import Path
 import httpx
 from fastapi import FastAPI, Request, HTTPException
@@ -6,12 +7,13 @@ from graphql import build_schema, graphql, parse, OperationType
 
 KEY=__import__("pathlib").Path(os.environ["INTERNAL_SERVICE_KEY_FILE"]).read_text().strip() if os.getenv("INTERNAL_SERVICE_KEY_FILE") else os.environ["INTERNAL_SERVICE_KEY"]
 app=FastAPI(title="GraphQL Gateway privado",docs_url=None,redoc_url=None)
+install_trace(app,"graphql")
 schema=build_schema((Path(__file__).resolve().parent.parent / "docs" / "schema.graphql").read_text(encoding="utf-8"))
 
 async def internal(service,path,uid,role):
     try:
         async with httpx.AsyncClient(timeout=5) as client:
-            r=await client.get(f"http://{service}:8000{path}",headers={"x-internal-key":KEY,"x-user-id":uid,"x-user-role":role})
+            r=await client.get(f"http://{service}:8000{path}",headers={"x-internal-key":KEY,"x-user-id":uid,"x-user-role":role,"x-operation-id":operation_id.get()})
             r.raise_for_status()
             return r.json()
     except (httpx.RequestError,httpx.HTTPStatusError):

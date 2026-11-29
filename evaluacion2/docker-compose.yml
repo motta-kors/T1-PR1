@@ -104,6 +104,8 @@ services:
       - ../tienda-segura.php:/site/tienda-segura.php:ro
       - ../tienda-segura.js:/site/tienda-segura.js:ro
       - ../style.css:/site/style.css:ro
+      - ../Estilo.css:/site/Estilo.css:ro
+      - ../colores.css:/site/colores.css:ro
       - ../guardarProducto.php:/site/guardarProducto.php:ro
       - ../obtenerProductos.php:/site/obtenerProductos.php:ro
       - ../api:/site/api:ro
