@@ -147,6 +147,7 @@ test('P07 comprobante y panel protegido',async({page,request},info)=>{
  await page.locator('#recargar').click();
  const row=page.locator('#pedidos li').filter({hasText:order.id});
  await expect(row).toContainText('paid');
+ await expect(row.getByRole('button',{name:'Descargar comprobante'})).toHaveCount(1);
  const downloaded=page.waitForEvent('download');
  await row.getByRole('button',{name:'Descargar comprobante'}).click();
  expect((await downloaded).suggestedFilename()).toBe('gelato-'+order.id+'.txt');

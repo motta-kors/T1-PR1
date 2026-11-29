@@ -39,7 +39,7 @@
 <div class="card text-dark" id="admin-panel" hidden><div class="card-body">
 <h2 class="h5">Resumen de ventas</h2><p id="ventas">Sin consultar.</p><button id="actualizar-ventas" class="btn btn-outline-dark mb-3" type="button">Actualizar ventas</button>
 <h2 class="h5">Administrar catálogo</h2>
-<button id="ventas" type="button" class="btn btn-outline-primary mb-2">Consultar ventas simuladas</button><p id="reporte" role="status"></p>
+
 <p class="small">Solo funciona con una cuenta de administrador creada desde el servidor.</p>
 <form id="producto" class="vstack gap-2"><input class="form-control" name="name" required placeholder="Sabor o presentación de helado">
 <input class="form-control" name="price" type="number" min="0" required placeholder="Precio en CLP">

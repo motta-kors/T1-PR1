@@ -80,9 +80,6 @@ async function pedidos() {
         cancel.addEventListener("click",async()=>{try{await api("/orders/"+o.id+"/cancel","POST",{});await Promise.all([pedidos(),catalogo()]);}catch(err){status(err.message);}});
         li.append(cancel);const pay=element("button","Reintentar pago","btn btn-sm btn-outline-primary");pay.onclick=async()=>{try{const p=await api("/payments/"+o.id,"POST",{});status("Pago "+p.id+" · "+p.status);}catch(e){status(e.message);}};const confirmPay=element("button","Confirmar pago de prueba (admin)","btn btn-sm btn-outline-dark");confirmPay.onclick=async()=>{try{await api("/sandbox/confirm/"+o.id,"POST",{});await pedidos();await sales();}catch(e){status(e.message);}};li.append(pay);if(role==="admin")li.append(confirmPay);
       }
-      if(o.status==="paid"){
-        const receipt=element("button","Descargar comprobante","btn btn-sm btn-outline-success ms-2");receipt.onclick=async()=>{try{const r=await api("/orders/"+o.id+"/receipt");const blob=new Blob([JSON.stringify(r,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="comprobante-"+o.id+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){status(e.message);}};li.append(receipt);
-      }
       if(o.status==="cancelling"){const resume=element("button","Reintentar anulación","btn btn-sm btn-outline-danger");resume.onclick=async()=>{try{await api("/orders/"+o.id+"/cancel","POST",{});await Promise.all([pedidos(),catalogo()]);}catch(e){status(e.message);}};li.append(resume);}
       if(o.status==="paid"){const b=element("button","Descargar comprobante","btn btn-outline-dark btn-sm ms-2");b.onclick=()=>receipt(o.id);li.append(b);}
       $("pedidos").append(li);
@@ -111,5 +108,4 @@ $("producto").addEventListener("submit",async event=>{
 });
 $("recargar").addEventListener("click",pedidos);
 $("actualizar-ventas").addEventListener("click",sales);
-$("ventas").addEventListener("click",async()=>{try{const r=await api("/admin/sales");$("reporte").textContent=`Ventas simuladas: ${r.total_clp.toLocaleString("es-CL")} · ${r.orders_paid} pagados · ${r.orders_pending} pendientes`;}catch(e){$("reporte").textContent=e.message;}});
 catalogo();pedidos();
