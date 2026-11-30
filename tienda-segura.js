@@ -14,9 +14,9 @@ function productPhoto(name,fallback){const n=name.normalize("NFD").replace(/[\u0
 function art(name){const n=name.toLowerCase(),a=element("div","","gelato-art "+(n.includes("cono")?"cone":n.includes("1000")?"family":"cup")+" "+(n.includes("choco")?"chocolate":/fruto|frambuesa/.test(n)?"berry":/vainilla|stracciatella/.test(n)?"stracciatella":"pistachio"));a.setAttribute("aria-hidden","true");const v=element("span","","vessel");v.append(element("span","Gelato Artesanal"));a.append(element("span","","scoop scoop-one"),element("span","","scoop scoop-two"),v);return productPhoto(name,a);}
 let token = null;
 let role = null;
-function setRole(value){role=value; $("admin-panel").hidden=role!=="admin";if(role!=="admin")$("mensajes-contacto").replaceChildren();}
+function setRole(value){role=value; $("admin-panel").hidden=role!=="admin";if(role!=="admin"){$("mensajes-contacto").replaceChildren();for(const id of ["analytics-kpis","analytics-top","analytics-low"])$(id).replaceChildren();$("analytics-status").textContent="Sin consultar."; }}
 const money=n=>Number(n).toLocaleString("es-CL",{style:"currency",currency:"CLP"});
-async function sales(){if(role!=="admin")return;try{const r=await api("/reports/sales");$("ventas").textContent=`Ventas pagadas: ${money(r.sales_clp)} · Pagados: ${r.paid} · Pendientes: ${r.pending} · Anulados: ${r.cancelled}`;}catch(e){status(e.message);}}
+async function sales(){if(role!=="admin")return;await analyticsDashboard();try{const r=await api("/reports/sales");$("ventas").textContent=`Ventas pagadas: ${money(r.sales_clp)} · Pagados: ${r.paid} · Pendientes: ${r.pending} · Anulados: ${r.cancelled}`;}catch(e){status(e.message);}}
 async function receipt(id){try{const r=await api("/orders/"+id+"/receipt");const blob=new Blob([`${r.merchant}\n${r.notice}\nPedido: ${r.order_id}\nCantidad: ${r.quantity}\nTotal: ${money(r.total_clp)}\nEstado: pagado\n`],{type:"text/plain;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="gelato-"+id+".txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){status(e.message);}}
 const $ = id => document.getElementById(id);
 const status = message => { $("estado").textContent = message; };
@@ -141,3 +141,26 @@ $("confirm-all").addEventListener("click",async()=>{if(batchBusy||buying)return;
 $("promotion-form").addEventListener("submit",async e=>{e.preventDefault();const f=formData(e.target);try{await api("/admin/promotions","POST",{code:f.code,percent:Number(f.percent),min_total:Number(f.min_total),active:e.target.elements.active.checked});await loadCartOptions();status("Promoción guardada.");}catch(err){status(err.message);}});
 $("recargar").addEventListener("click",cartHistory);
 loadCartOptions();
+
+async function analyticsDashboard(){
+ if(role!=="admin"||!token)return;
+ const session=token;
+ const statusBox=$("analytics-status");
+ statusBox.textContent="Consultando indicadores...";
+ try{
+  const r=await api("/admin/analytics");
+  if(session!==token||role!=="admin")return;
+  const kpis=$("analytics-kpis");kpis.replaceChildren();
+  for(const [label,value] of [["Ventas pagadas",money(r.sales_clp)],["Pedidos totales",r.orders],["Ticket promedio",money(r.average_ticket_clp)],["Stock bajo",r.inventory.low_count],["Compras pagadas",r.paid],["Pendientes",r.pending],["Descuentos",money(r.discount_clp)],["Unidades vendidas",r.units_sold]]){
+   const tile=element("div","","analytics-kpi");tile.append(element("span",label),element("strong",String(value)));kpis.append(tile);
+  }
+  const top=$("analytics-top");top.replaceChildren();
+  const max=Math.max(1,...r.top_products.map(p=>p.units));
+  for(const p of r.top_products){const row=element("div","","analytics-bar-row");row.append(element("span",p.name+" · "+p.units+" u."));const bar=document.createElement("progress");bar.max=max;bar.value=p.units;bar.setAttribute("aria-label",p.name+" unidades vendidas");row.append(bar);top.append(row);}
+  if(!r.top_products.length)top.append(element("p","Sin ventas confirmadas.","small"));
+  const low=$("analytics-low");low.replaceChildren();
+  for(const p of r.inventory.low_stock)low.append(element("li",p.name+" · "+p.stock+" unidades","list-group-item"));
+  if(!r.inventory.low_stock.length)low.append(element("li","Sin alertas de stock.","list-group-item"));
+  statusBox.textContent=r.unmatched_paid_orders?"Atención: "+r.unmatched_paid_orders+" pedidos pagados sin coincidencia de pago; excluidos de ingresos.":"Indicadores actualizados · histórico completo.";
+ }catch(e){if(session===token&&role==="admin"){for(const id of ["analytics-kpis","analytics-top","analytics-low"])$(id).replaceChildren();statusBox.textContent="No se pudieron consultar los indicadores: "+e.message;}}
+}

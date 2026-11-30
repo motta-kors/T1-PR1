@@ -341,6 +341,14 @@ if SERVICE=="inventory":
         if row["user_id"]!=x_user_id and x_user_role!="admin": raise HTTPException(403,"Compra ajena")
         return {**cart_view(row),"user_id":row["user_id"],"purchase_key":row["purchase_key"],"request_json":row["request_json"]}
 
+    @app.get("/analytics/inventory")
+    def analytics_inventory(x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
+        verify(x_internal_key,x_user_id,x_user_role,True)
+        with conn() as c:
+            totals=obj(c.execute("SELECT COUNT(*) AS products,COALESCE(SUM(stock),0) AS units,SUM(CASE WHEN stock<=5 THEN 1 ELSE 0 END) AS low_count FROM products WHERE active=1").fetchone())
+            low=[obj(r) for r in c.execute("SELECT id,name,stock FROM products WHERE active=1 AND stock<=5 ORDER BY stock,name LIMIT 20")]
+        return {**totals,"low_count":totals["low_count"] or 0,"low_stock":low}
+
     @app.get("/products")
     def list_products(x_internal_key:str=Header(default="")):
         verify(x_internal_key)
@@ -470,6 +478,16 @@ if SERVICE=="orders":
         if row["user_id"]!=x_user_id and x_user_role!="admin": raise HTTPException(403,"Compra ajena")
         return await request_internal("payments","GET",f"/cart-payment/{oid}")
 
+    @app.get("/analytics/orders")
+    def analytics_orders(x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
+        verify(x_internal_key,x_user_id,x_user_role,True)
+        with conn() as c:
+            c.execute("BEGIN")
+            counts={r["status"]:r["n"] for r in c.execute("SELECT status,COUNT(*) AS n FROM (SELECT status FROM orders UNION ALL SELECT status FROM cart_purchases) GROUP BY status")}
+            singles=[obj(r) for r in c.execute("SELECT id,product_id,quantity,total FROM orders WHERE status='paid'")]
+            carts=[obj(r) for r in c.execute("SELECT id,items_json,total,discount FROM cart_purchases WHERE status='paid'")]
+        return {"counts":counts,"singles":singles,"carts":[{**{k:v for k,v in r.items() if k!="items_json"},"items":json.loads(r["items_json"])} for r in carts]}
+
     @app.get("/admin/sales")
     @app.get("/reports/sales")
     def sales_report(x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
@@ -578,6 +596,12 @@ if SERVICE=="payments":
             row=c.execute("SELECT * FROM payments WHERE order_id=?",(str(p.order_id),)).fetchone()
             if not row or row["id"]!=str(p.id) or row["amount"]!=p.amount: raise HTTPException(409,"Pago incompatible")
             return {**obj(row),"mode":"sandbox"}
+
+    @app.get("/analytics/payments")
+    def analytics_payments(x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
+        verify(x_internal_key,x_user_id,x_user_role,True)
+        with conn() as c:
+            return {"paid":[obj(r) for r in c.execute("SELECT order_id,amount FROM payments WHERE status='paid'")]}
 
     @app.post("/cart-payment/batch")
     def batch_cart_payments(ids:list[UUID],x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):

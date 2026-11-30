@@ -65,6 +65,19 @@ services:
       INTERNAL_SERVICE_KEY_FILE: /run/secrets/internal_key
     command: ["uvicorn","main:app","--app-dir","/app/graphql","--host","0.0.0.0","--port","8000"]
 
+  analytics:
+    <<: *private
+    environment:
+      INTERNAL_SERVICE_KEY_FILE: /run/secrets/internal_key
+    command: ["uvicorn","analytics.main:app","--host","0.0.0.0","--port","8000"]
+    depends_on:
+      inventory:
+        condition: service_healthy
+      orders:
+        condition: service_healthy
+      payments:
+        condition: service_healthy
+
   gateway:
     secrets: [internal_key]
     build: .
@@ -85,6 +98,8 @@ services:
       payments:
         condition: service_healthy
       graphql:
+        condition: service_healthy
+      analytics:
         condition: service_healthy
     networks: [public,private]
     ports:

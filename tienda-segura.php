@@ -5,7 +5,7 @@
 <title>Tienda segura | Gelato Artesanal</title><link rel="icon" type="image/webp" href="css/gelato-logo.webp">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
 
-<link rel="stylesheet" href="colores.css"><link rel="stylesheet" href="css/gelato.css">
+<link rel="stylesheet" href="colores.css"><link rel="stylesheet" href="css/gelato.css?v=9">
 </head>
 <body class="gelato-site"><div class="site-shell">
 <header class="gelato-nav"><a class="wordmark brand-logo" href="index.php"><img src="css/gelato-logo.webp" width="96" height="96" alt="Gelato Artesanal"></a><nav aria-label="Navegación principal"><a href="index.php">Inicio</a><a href="productos.php">Productos</a><a href="empresa.php">Empresa</a><a href="servicios.php">Servicios</a><a href="index.php#faq">Preguntas frecuentes</a><a href="contactos.php">Contacto</a></nav><div class="nav-actions"><a href="tienda-segura.php#login">Mi cuenta</a><a href="tienda-segura.php#carrito" class="cart-link" aria-label="Ver carrito">Carrito <span id="cart-count">0</span></a><a class="pill dark" href="tienda-segura.php">Pedir online</a></div></header>
@@ -34,7 +34,7 @@
 <h2 class="h5">Mi cuenta y pedidos</h2><p id="perfil"></p><button id="recargar" class="btn btn-outline-dark mb-2">Actualizar pedidos</button>
 <ul id="pedidos" class="list-group"></ul><h2 class="h5 mt-3">Compras multiproducto</h2><ul id="cart-history" class="list-group"></ul></div></div>
 <div class="card text-dark" id="admin-panel" hidden><div class="card-body">
-<h2 class="h5">Resumen de ventas</h2><p id="ventas">Sin consultar.</p><button id="actualizar-ventas" class="btn btn-outline-dark mb-3" type="button">Actualizar ventas</button>
+<section id="analytics-dashboard" class="analytics-dashboard" aria-labelledby="analytics-title"><h2 id="analytics-title" class="h5">Panel de gestión comercial</h2><p class="small">Histórico completo · Pagos simulados · Stock bajo: 5 unidades o menos.</p><p id="analytics-status" role="status">Sin consultar.</p><div id="analytics-kpis" class="analytics-kpis"></div><h3 class="h6 mt-3">Productos más vendidos</h3><div id="analytics-top"></div><h3 class="h6 mt-3">Alertas de stock bajo</h3><ul id="analytics-low" class="list-group mb-3"></ul></section><h2 class="h5">Resumen de ventas</h2><p id="ventas">Sin consultar.</p><button id="actualizar-ventas" class="btn btn-outline-dark mb-3" type="button">Actualizar ventas</button>
 <h2 class="h5">Mensajes de contacto</h2><button id="actualizar-contactos" type="button" class="btn btn-outline-dark mb-2">Consultar mensajes</button><ul id="mensajes-contacto" class="list-group mb-3"></ul><h2 class="h5">Administrar promociones</h2><form id="promotion-form" class="vstack gap-2 mb-3"><input name="code" required maxlength="30" placeholder="Código" class="form-control"><input name="percent" required type="number" min="1" max="50" placeholder="Descuento %" class="form-control"><input name="min_total" required type="number" min="0" max="10000000" placeholder="Compra mínima CLP" class="form-control"><label><input name="active" type="checkbox" checked> Activa</label><button class="pill dark" type="submit">Guardar promoción</button></form><h2 class="h5">Administrar catálogo</h2>
 
 <p class="small">Solo funciona con una cuenta de administrador creada desde el servidor.</p>
@@ -46,5 +46,5 @@
 </section></div>
 </main>
 <footer class="gelato-footer"><a class="wordmark brand-logo footer-logo" href="index.php"><img src="css/gelato-logo.webp" width="64" height="64" alt="Gelato Artesanal"></a><span>Gelato Artesanal · 2026 · Demostración académica</span><div><a href="empresa.php#trabaja-con-nosotros">Trabaja con nosotros</a></div></footer></div>
-<style>main{overflow-wrap:anywhere}</style><script src="tienda-segura.js?v=8"></script>
+<style>main{overflow-wrap:anywhere}</style><script src="tienda-segura.js?v=9"></script>
 </body></html>
