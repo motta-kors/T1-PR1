@@ -233,3 +233,5 @@ test('P13 compra conjunta con cupón real',async({page,request},info)=>{
  await expect(page.locator('#cart-items')).toContainText('Tu carrito está vacío');
  await page.screenshot({path:info.outputPath('E13-compra-conjunta.png'),fullPage:true});
 });
+
+test('P14 catálogo individual y paleta corazón',async({page,request})=>{const res=await request.get(api+'/products');expect(res.status()).toBe(200);const rows=await res.json();expect(rows.some(p=>p.name==='Chocolate artesanal 1000 ml')).toBe(false);expect(rows.some(p=>p.name==='Pote individual 250 ml')).toBe(true);expect(rows.some(p=>p.name==='Paleta de corazón')).toBe(true);await page.goto('/productos.php?categoria=paletas');await expect(page.locator('#home-products article').filter({has:page.getByRole('heading',{name:'Paleta de corazón',exact:true})})).toBeVisible();});
