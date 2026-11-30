@@ -209,3 +209,5 @@ test('P10 navegación y catálogo de productos',async({page,request},info)=>{
  await page.getByRole('link',{name:'Ver carrito'}).click();
  await expect(page.locator('#cart-items')).toContainText(item.name);
 });
+
+test('P11 identidad visual y logo local',async({page},info)=>{for(const path of ['/index.php','/empresa.php','/servicios.php','/productos.php','/contactos.php','/tienda-segura.php']){await page.goto(path);const logo=page.locator('.gelato-nav .brand-logo img');await expect(logo).toBeVisible();await expect.poll(()=>logo.evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);await expect(logo).toHaveAttribute('alt','Gelato Artesanal');}await page.goto('/index.php');const label=page.locator('.gelato-art .vessel span').first();await expect(label).toHaveCSS('background-image',/gelato-logo\.webp/);await page.screenshot({path:info.outputPath('E11-logo.png'),fullPage:true});});

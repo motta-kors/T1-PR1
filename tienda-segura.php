@@ -2,13 +2,13 @@
 <html lang="es">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Tienda segura | Gelato Artesanal</title>
+<title>Tienda segura | Gelato Artesanal</title><link rel="icon" type="image/webp" href="css/gelato-logo.webp">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
 
 <link rel="stylesheet" href="colores.css"><link rel="stylesheet" href="css/gelato.css">
 </head>
 <body class="gelato-site"><div class="site-shell">
-<header class="gelato-nav"><a class="wordmark" href="index.php">Gelato<br>Artesanal<span>.</span></a><nav aria-label="Navegación principal"><a href="index.php">Inicio</a><a href="productos.php">Productos</a><a href="empresa.php">Empresa</a><a href="servicios.php">Servicios</a><a href="index.php#faq">FAQ</a><a href="contactos.php">Contacto</a></nav><div class="nav-actions"><a href="tienda-segura.php#login">Mi cuenta</a><a href="tienda-segura.php#carrito" class="cart-link" aria-label="Ver carrito">Carrito <span id="cart-count">0</span></a><a class="pill dark" href="tienda-segura.php">Pedir online</a></div></header>
+<header class="gelato-nav"><a class="wordmark brand-logo" href="index.php"><img src="css/gelato-logo.webp" width="96" height="96" alt="Gelato Artesanal"></a><nav aria-label="Navegación principal"><a href="index.php">Inicio</a><a href="productos.php">Productos</a><a href="empresa.php">Empresa</a><a href="servicios.php">Servicios</a><a href="index.php#faq">FAQ</a><a href="contactos.php">Contacto</a></nav><div class="nav-actions"><a href="tienda-segura.php#login">Mi cuenta</a><a href="tienda-segura.php#carrito" class="cart-link" aria-label="Ver carrito">Carrito <span id="cart-count">0</span></a><a class="pill dark" href="tienda-segura.php">Pedir online</a></div></header>
 <main class="shop-shell my-4">
 <div class="shop-title"><p class="eyebrow">TU TIENDA EN LÍNEA</p><h1>Helados artesanales y pedidos</h1><p>Elige tus sabores favoritos. Pagos simulados, sin cobros reales.</p></div>
 <div id="estado" class="alert alert-secondary" role="status">Consultando catálogo...</div>
@@ -45,6 +45,6 @@
 </div></div>
 </section></div>
 </main>
-<footer class="gelato-footer">Gelato Artesanal · 2026 · Demostración académica</footer></div>
+<footer class="gelato-footer"><a class="wordmark brand-logo footer-logo" href="index.php"><img src="css/gelato-logo.webp" width="64" height="64" alt="Gelato Artesanal"></a><span>Gelato Artesanal · 2026 · Demostración académica</span></footer></div>
 <style>main{overflow-wrap:anywhere}</style><script src="tienda-segura.js"></script>
 </body></html>
