@@ -86,7 +86,9 @@ def setup():
             c.execute("CREATE TABLE IF NOT EXISTS reservations(order_id TEXT PRIMARY KEY,product_id TEXT NOT NULL,quantity INTEGER NOT NULL,unit_price INTEGER)")
             if "unit_price" not in {r["name"] for r in c.execute("PRAGMA table_info(reservations)")}:
                 c.execute("ALTER TABLE reservations ADD COLUMN unit_price INTEGER")
-        if SERVICE=="orders": c.execute("CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,product_id TEXT NOT NULL,quantity INTEGER NOT NULL,total INTEGER NOT NULL,status TEXT NOT NULL)")
+        if SERVICE=="orders":
+            c.execute("CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,product_id TEXT NOT NULL,quantity INTEGER NOT NULL,total INTEGER NOT NULL,status TEXT NOT NULL)")
+            c.execute("CREATE TABLE IF NOT EXISTS cart_purchases(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,purchase_key TEXT NOT NULL,request_json TEXT NOT NULL,items_json TEXT NOT NULL,subtotal INTEGER NOT NULL,discount INTEGER NOT NULL,total INTEGER NOT NULL,status TEXT NOT NULL,payment_id TEXT NOT NULL,created_at INTEGER NOT NULL,UNIQUE(user_id,purchase_key))")
         if SERVICE=="payments": c.execute("CREATE TABLE IF NOT EXISTS payments(id TEXT PRIMARY KEY,order_id TEXT UNIQUE,amount INTEGER,status TEXT)")
 
 def verify(key,user=None,role=None,admin=False):
@@ -286,7 +288,7 @@ if SERVICE=="inventory":
             c.execute("BEGIN")
             return calculate_cart(c,p)[0]
 
-    @app.post("/cart/purchases",status_code=201)
+    @app.post("/cart/reservations",status_code=201)
     def purchase_cart(p:CartPurchase,x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
         cart_identity(x_internal_key,x_user_id,x_user_role)
         key=str(p.purchase_key)
@@ -296,23 +298,24 @@ if SERVICE=="inventory":
             existing=c.execute("SELECT * FROM cart_purchases WHERE user_id=? AND purchase_key=?",(x_user_id,key)).fetchone()
             if existing:
                 if existing["request_json"]!=payload: raise HTTPException(409,"Clave de compra reutilizada con otros datos")
-                return cart_view(existing)
+                return {**cart_view(existing),"user_id":existing["user_id"],"purchase_key":existing["purchase_key"],"request_json":existing["request_json"]}
             quote,stock=calculate_cart(c,p)
             for pid,quantity in stock.items():
                 changed=c.execute("UPDATE products SET stock=stock-? WHERE id=? AND active=1 AND stock>=?",(quantity,pid,quantity))
                 if not changed.rowcount: raise HTTPException(409,"Stock insuficiente")
-            oid,payment_id=str(uuid4()),str(uuid4())
+            oid=str(uuid5(NAMESPACE_URL,"gelato/cart/"+x_user_id+"/"+key))
+            payment_id=str(uuid5(NAMESPACE_URL,"gelato/payment/"+oid))
             c.execute("INSERT INTO cart_purchases VALUES(?,?,?,?,?,?,?,?,?,?,?)",(oid,x_user_id,key,payload,json.dumps(quote["items"],ensure_ascii=False),quote["subtotal"],quote["discount"],quote["total"],"pending",payment_id,int(time.time())))
-            return cart_view(c.execute("SELECT * FROM cart_purchases WHERE id=?",(oid,)).fetchone())
+            return {**cart_view(c.execute("SELECT * FROM cart_purchases WHERE id=?",(oid,)).fetchone()),"user_id":x_user_id,"purchase_key":key,"request_json":payload}
 
-    @app.get("/cart/purchases")
+    @app.get("/cart/reservations")
     def list_cart_purchases(x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
         cart_identity(x_internal_key,x_user_id,x_user_role)
         with conn() as c:
             rows=c.execute("SELECT * FROM cart_purchases ORDER BY rowid DESC LIMIT 100") if x_user_role=="admin" else c.execute("SELECT * FROM cart_purchases WHERE user_id=? ORDER BY rowid DESC LIMIT 100",(x_user_id,))
-            return [cart_view(r) for r in rows]
+            return [{**cart_view(r),"user_id":r["user_id"],"purchase_key":r["purchase_key"],"request_json":r["request_json"]} for r in rows]
 
-    @app.post("/cart/purchases/{oid}/{action}")
+    @app.post("/cart/reservations/{oid}/{action}")
     def transition_cart(oid:UUID,action:str,x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
         if action not in ("confirm","cancel"): raise HTTPException(404,"Acción no válida")
         cart_identity(x_internal_key,x_user_id,x_user_role,action=="confirm")
@@ -329,6 +332,14 @@ if SERVICE=="inventory":
                     c.execute("UPDATE products SET stock=stock+? WHERE id=?",(line["quantity"],line["product_id"]))
             c.execute("UPDATE cart_purchases SET status=? WHERE id=?",(target,str(oid)))
             return cart_view(c.execute("SELECT * FROM cart_purchases WHERE id=?",(str(oid),)).fetchone())
+
+    @app.get("/cart/reservations/{oid}")
+    def get_cart_reservation(oid:UUID,x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
+        cart_identity(x_internal_key,x_user_id,x_user_role)
+        with conn() as c: row=c.execute("SELECT * FROM cart_purchases WHERE id=?",(str(oid),)).fetchone()
+        if not row: raise HTTPException(404,"Compra no encontrada")
+        if row["user_id"]!=x_user_id and x_user_role!="admin": raise HTTPException(403,"Compra ajena")
+        return {**cart_view(row),"user_id":row["user_id"],"purchase_key":row["purchase_key"],"request_json":row["request_json"]}
 
     @app.get("/products")
     def list_products(x_internal_key:str=Header(default="")):
@@ -396,12 +407,75 @@ if SERVICE=="inventory":
         return {"released":bool(r)}
 
 if SERVICE=="orders":
+    def cart_row(oid):
+        with conn() as c: return c.execute("SELECT * FROM cart_purchases WHERE id=?",(oid,)).fetchone()
+
+    async def materialize_cart(snapshot):
+        # Inventory keeps a reservation journal, including historical reservations.
+        # Orders is the authoritative purchase state; Payments owns the payment.
+        oid=snapshot["id"]
+        with conn() as c:
+            c.execute("INSERT OR IGNORE INTO cart_purchases VALUES(?,?,?,?,?,?,?,?,?,?,?)",(oid,snapshot["user_id"],snapshot["purchase_key"],snapshot["request_json"],json.dumps(snapshot["items"],ensure_ascii=False),snapshot["subtotal"],snapshot["discount"],snapshot["total"],"creating",snapshot["payment_id"],snapshot["created_at"]))
+        row=cart_row(oid)
+        if row["status"]=="creating":
+            await request_internal("payments","POST","/cart-payment/ensure",{"id":row["payment_id"],"order_id":oid,"amount":row["total"],"status":snapshot["status"]})
+            with conn() as c: c.execute("UPDATE cart_purchases SET status=? WHERE id=? AND status='creating'",(snapshot["status"],oid))
+        return cart_row(oid)
+
+    @app.post("/cart/purchases",status_code=201)
+    async def create_cart(p:CartPurchase,x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
+        cart_identity(x_internal_key,x_user_id,x_user_role)
+        snapshot=await request_internal("inventory","POST","/cart/reservations",p.model_dump(mode="json"),user=x_user_id,role=x_user_role)
+        return cart_view(await materialize_cart(snapshot))
+
+    @app.get("/cart/purchases")
+    async def cart_history(x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
+        cart_identity(x_internal_key,x_user_id,x_user_role)
+        snapshots=await request_internal("inventory","GET","/cart/reservations",user=x_user_id,role=x_user_role)
+        for snapshot in snapshots:
+            if not cart_row(snapshot["id"]) or cart_row(snapshot["id"])["status"]=="creating":
+                await materialize_cart(snapshot)
+        with conn() as c:
+            rows=c.execute("SELECT * FROM cart_purchases ORDER BY rowid DESC LIMIT 100") if x_user_role=="admin" else c.execute("SELECT * FROM cart_purchases WHERE user_id=? ORDER BY rowid DESC LIMIT 100",(x_user_id,))
+            return [cart_view(r) for r in rows]
+
+    @app.post("/cart/purchases/{oid}/{action}")
+    async def cart_transition(oid:UUID,action:str,x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
+        if action not in ("confirm","cancel"): raise HTTPException(404,"Acción no válida")
+        cart_identity(x_internal_key,x_user_id,x_user_role,action=="confirm")
+        oid=str(oid)
+        row=cart_row(oid)
+        if not row or row["status"]=="creating":
+            snapshot=await request_internal("inventory","GET",f"/cart/reservations/{oid}",user=x_user_id,role=x_user_role)
+            row=await materialize_cart(snapshot)
+        if row["user_id"]!=x_user_id and x_user_role!="admin": raise HTTPException(403,"Compra ajena")
+        target,working=("paid","confirming") if action=="confirm" else ("cancelled","cancelling")
+        with conn() as c:
+            c.execute("BEGIN IMMEDIATE")
+            row=c.execute("SELECT * FROM cart_purchases WHERE id=?",(oid,)).fetchone()
+            if row["status"]==target: return cart_view(row)
+            if row["status"] not in ("pending",working): raise HTTPException(409,"Estado incompatible")
+            c.execute("UPDATE cart_purchases SET status=? WHERE id=?",(working,oid))
+        # Persist transition before remote calls. Retries repeat only idempotent operations.
+        await request_internal("payments","POST",f"/cart-payment/{oid}/{target}")
+        await request_internal("inventory","POST",f"/cart/reservations/{oid}/{action}",user=x_user_id,role=x_user_role)
+        with conn() as c: c.execute("UPDATE cart_purchases SET status=? WHERE id=? AND status=?",(target,oid,working))
+        return cart_view(cart_row(oid))
+
+    @app.get("/cart/purchases/{oid}/payment")
+    async def cart_payment(oid:UUID,x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
+        cart_identity(x_internal_key,x_user_id,x_user_role)
+        row=cart_row(str(oid))
+        if not row: raise HTTPException(404,"Compra no encontrada")
+        if row["user_id"]!=x_user_id and x_user_role!="admin": raise HTTPException(403,"Compra ajena")
+        return await request_internal("payments","GET",f"/cart-payment/{oid}")
+
     @app.get("/admin/sales")
     @app.get("/reports/sales")
     def sales_report(x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
         verify(x_internal_key,x_user_id,x_user_role,True)
         with conn() as c:
-            rows=c.execute("SELECT status,COUNT(*) AS count,COALESCE(SUM(total),0) AS total FROM orders GROUP BY status").fetchall()
+            rows=c.execute("SELECT status,COUNT(*) AS count,COALESCE(SUM(total),0) AS total FROM (SELECT status,total FROM orders UNION ALL SELECT status,total FROM cart_purchases) GROUP BY status").fetchall()
         counts={r["status"]:r["count"] for r in rows}
         return {"orders":sum(counts.values()),"paid":counts.get("paid",0),"pending":counts.get("pending",0),"cancelled":counts.get("cancelled",0),"sales_clp":sum(r["total"] for r in rows if r["status"]=="paid"),"orders_paid":counts.get("paid",0),"orders_pending":counts.get("pending",0),"mode":"sandbox","total_clp":sum(r["total"] for r in rows if r["status"]=="paid")}
 
@@ -484,6 +558,46 @@ if SERVICE=="orders":
         return {"status":"paid","idempotent":False}
 
 if SERVICE=="payments":
+    class CartPayment(BaseModel):
+        id: UUID
+        order_id: UUID
+        amount: int=Field(ge=0)
+        status: str
+
+    def system_payment(key,user,role):
+        verify(key,user,role,True)
+        if user!="system": raise HTTPException(403,"Operación interna")
+
+    @app.post("/cart-payment/ensure")
+    def ensure_cart_payment(p:CartPayment,x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
+        system_payment(x_internal_key,x_user_id,x_user_role)
+        if p.status not in ("pending","paid","cancelled"): raise HTTPException(422,"Estado inválido")
+        with conn() as c:
+            c.execute("BEGIN IMMEDIATE")
+            c.execute("INSERT OR IGNORE INTO payments VALUES(?,?,?,?)",(str(p.id),str(p.order_id),p.amount,p.status))
+            row=c.execute("SELECT * FROM payments WHERE order_id=?",(str(p.order_id),)).fetchone()
+            if not row or row["id"]!=str(p.id) or row["amount"]!=p.amount: raise HTTPException(409,"Pago incompatible")
+            return {**obj(row),"mode":"sandbox"}
+
+    @app.get("/cart-payment/{oid}")
+    def read_cart_payment(oid:UUID,x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
+        system_payment(x_internal_key,x_user_id,x_user_role)
+        with conn() as c: row=c.execute("SELECT * FROM payments WHERE order_id=?",(str(oid),)).fetchone()
+        if not row: raise HTTPException(404,"Pago no encontrado")
+        return {**obj(row),"mode":"sandbox"}
+
+    @app.post("/cart-payment/{oid}/{target}")
+    def update_cart_payment(oid:UUID,target:str,x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
+        system_payment(x_internal_key,x_user_id,x_user_role)
+        if target not in ("paid","cancelled"): raise HTTPException(422,"Estado inválido")
+        with conn() as c:
+            c.execute("BEGIN IMMEDIATE")
+            row=c.execute("SELECT * FROM payments WHERE order_id=?",(str(oid),)).fetchone()
+            if not row: raise HTTPException(404,"Pago no encontrado")
+            if row["status"] not in ("pending",target): raise HTTPException(409,"Pago incompatible")
+            c.execute("UPDATE payments SET status=? WHERE order_id=?",(target,str(oid)))
+            return {"status":target}
+
     @app.post("/payments/{oid}")
     async def initiate(oid:str,x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
         verify(x_internal_key)

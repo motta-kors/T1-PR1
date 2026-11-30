@@ -31,6 +31,10 @@ def test_atomic_cart_discount_personalization():
     r=call("POST","/api/v1/cart/purchases",client,json=data)
     assert r.status_code==201,r.text
     purchase=r.json();oid=purchase["id"]
+    payment=call("GET","/api/v1/cart/purchases/"+oid+"/payment",client)
+    assert payment.status_code==200,payment.text
+    assert payment.json()["id"]==purchase["payment_id"] and payment.json()["amount"]==9000 and payment.json()["status"]=="pending"
+    assert call("GET","/api/v1/cart/purchases/"+oid+"/payment",other).status_code==403
     assert purchase["total"]==9000 and purchase["discount"]==1000
     assert purchase["items"][0]["flavors"]==["Pistacho","Chocolate"]
     assert (stock(a),stock(b))==(2,1)
@@ -41,6 +45,8 @@ def test_atomic_cart_discount_personalization():
     assert call("POST",path+"/cancel",other,json={}).status_code==403
     assert call("POST",path+"/confirm",client,json={}).status_code==403
     assert call("POST",path+"/confirm",admin,json={}).json()["status"]=="paid"
+    assert call("GET",path+"/payment",client).json()["status"]=="paid"
+    assert call("POST",path+"/confirm",admin,json={}).json()["status"]=="paid"
     assert call("POST",path+"/cancel",client,json={}).status_code==409
     second=call("POST","/api/v1/cart/purchases",client,json={**data,"purchase_key":str(uuid4())})
     assert second.status_code==201,second.text
@@ -48,3 +54,5 @@ def test_atomic_cart_discount_personalization():
     assert call("POST",cancel,client,json={}).json()["status"]=="cancelled"
     assert call("POST",cancel,client,json={}).json()["status"]=="cancelled"
     assert (stock(a),stock(b))==(2,1)
+
+    assert call("GET",cancel.rsplit("/",1)[0]+"/payment",client).json()["status"]=="cancelled"
