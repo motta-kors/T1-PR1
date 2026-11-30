@@ -18,3 +18,5 @@
 .photo-final>img{display:block;width:100%;max-width:180px;height:auto;aspect-ratio:1;object-fit:cover;border-radius:18px;justify-self:center}.photo-final{grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr)}@media(max-width:760px){.photo-final{grid-template-columns:1fr 1fr}.photo-final>div{grid-column:1/-1;grid-row:1}.photo-final>img{max-width:130px}}
 
 .photo-feature>img{display:block;width:100%;max-width:340px;height:auto;aspect-ratio:1;object-fit:cover;border-radius:22px;justify-self:center;box-shadow:0 8px 20px #392d1b20}@media(max-width:760px){.photo-feature>img{max-width:250px}}
+
+.careers-section{margin:30px 0 45px;text-align:center;scroll-margin-top:24px}.careers-section h2{font-family:Georgia,serif;font-size:clamp(28px,4vw,42px);color:#71391f;margin:10px 0}.careers-section p{max-width:650px;margin:12px auto}.careers-section .pill{margin-top:12px}
