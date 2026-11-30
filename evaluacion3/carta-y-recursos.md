@@ -1,0 +1,2 @@
+# Carta y recursos visuales
+Se incorporan categorías inferidas del nombre del producto, nuevas referencias ficticias y confirmación secuencial de carrito. No es una transacción atómica ni se implementan descuentos o personalización de sabores. Los precios y stock son datos académicos, validados por el backend. Las imágenes generadas deben copiarse a css/productos/ (banner.webp, pistacho.webp, stracciatella.webp, chocolate.webp, frutos.webp, paleta.webp). Sin imágenes se mantienen las ilustraciones. No se usan fotos de terceros.

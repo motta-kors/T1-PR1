@@ -14,7 +14,7 @@
 <div id="estado" class="alert alert-secondary" role="status">Consultando catálogo...</div>
 <p id="operation" class="small text-muted" aria-live="polite"></p>
 <div class="row g-4">
-<section class="col-lg-7"><section id="carrito" class="cart-panel"><h2 class="h4">Mi carrito</h2><p class="small">Cada sabor se confirma como un pedido independiente. El precio final lo valida el servidor.</p><div id="cart-items"></div><p id="cart-total"></p><a href="#login" class="pill outline">Iniciar sesión</a></section><h2 class="h4">Catálogo</h2><div id="catalogo" class="row g-3"></div></section>
+<section class="col-lg-7"><section id="carrito" class="cart-panel"><h2 class="h4">Mi carrito</h2><p class="small">Cada sabor se confirma como un pedido independiente. El precio final lo valida el servidor.</p><div id="cart-items"></div><p id="cart-total"></p><button id="confirm-all" class="pill dark" type="button">Confirmar carrito completo</button><p class="small">Se crean pedidos independientes; si uno falla, los restantes no se procesan automáticamente.</p><a href="#login" class="pill outline">Iniciar sesión</a></section><h2 class="h4">Catálogo</h2><div id="catalogo" class="row g-3"></div></section>
 <section class="col-lg-5">
 <div class="card text-dark mb-3"><div class="card-body">
 <h2 class="h5">Crear cuenta</h2>
