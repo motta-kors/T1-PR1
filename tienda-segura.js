@@ -9,7 +9,7 @@ function renderCart(){const cart=getCart(),root=$("cart-items");root.replaceChil
 function art(name){const n=name.toLowerCase(),a=element("div","","gelato-art "+(n.includes("cono")?"cone":n.includes("1000")?"family":"cup")+" "+(n.includes("choco")?"chocolate":/fruto|frambuesa/.test(n)?"berry":/vainilla|stracciatella/.test(n)?"stracciatella":"pistachio"));a.setAttribute("aria-hidden","true");const v=element("span","","vessel");v.append(element("span","Gelato Artesanal"));a.append(element("span","","scoop scoop-one"),element("span","","scoop scoop-two"),v);return a;}
 let token = null;
 let role = null;
-function setRole(value){role=value; $("admin-panel").hidden=role!=="admin";}
+function setRole(value){role=value; $("admin-panel").hidden=role!=="admin";if(role!=="admin")$("mensajes-contacto").replaceChildren();}
 const money=n=>Number(n).toLocaleString("es-CL",{style:"currency",currency:"CLP"});
 async function sales(){if(role!=="admin")return;try{const r=await api("/reports/sales");$("ventas").textContent=`Ventas pagadas: ${money(r.sales_clp)} · Pagados: ${r.paid} · Pendientes: ${r.pending} · Anulados: ${r.cancelled}`;}catch(e){status(e.message);}}
 async function receipt(id){try{const r=await api("/orders/"+id+"/receipt");const blob=new Blob([`${r.merchant}\n${r.notice}\nPedido: ${r.order_id}\nCantidad: ${r.quantity}\nTotal: ${money(r.total_clp)}\nEstado: pagado\n`],{type:"text/plain;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="gelato-"+id+".txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){status(e.message);}}
@@ -123,3 +123,5 @@ $("producto").addEventListener("submit",async event=>{
 $("recargar").addEventListener("click",pedidos);
 $("actualizar-ventas").addEventListener("click",sales);
 renderCart();catalogo();pedidos();
+
+$("actualizar-contactos").addEventListener("click",async()=>{const session=token;if(role!=="admin")return;try{const rows=await api("/admin/contact");if(session!==token||role!=="admin")return;const root=$("mensajes-contacto");root.replaceChildren();for(const r of rows)root.append(element("li",r.name+" · "+r.email+" · "+r.message,"list-group-item"));if(!rows.length)root.append(element("li","Sin mensajes.","list-group-item"));}catch(e){status(e.message);}});

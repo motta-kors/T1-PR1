@@ -35,7 +35,7 @@
 <ul id="pedidos" class="list-group"></ul></div></div>
 <div class="card text-dark" id="admin-panel" hidden><div class="card-body">
 <h2 class="h5">Resumen de ventas</h2><p id="ventas">Sin consultar.</p><button id="actualizar-ventas" class="btn btn-outline-dark mb-3" type="button">Actualizar ventas</button>
-<h2 class="h5">Administrar catálogo</h2>
+<h2 class="h5">Mensajes de contacto</h2><button id="actualizar-contactos" type="button" class="btn btn-outline-dark mb-2">Consultar mensajes</button><ul id="mensajes-contacto" class="list-group mb-3"></ul><h2 class="h5">Administrar catálogo</h2>
 
 <p class="small">Solo funciona con una cuenta de administrador creada desde el servidor.</p>
 <form id="producto" class="vstack gap-2"><input class="form-control" name="name" required placeholder="Sabor o presentación de helado">

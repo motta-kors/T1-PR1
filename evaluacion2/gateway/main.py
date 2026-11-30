@@ -30,6 +30,8 @@ async def trace(request: Request, call_next):
 
 # Lista cerrada: el navegador no elige destinos internos, políticas ni cabeceras de identidad.
 ROUTES={
+    ("POST","/api/v1/contact"):("clients","/contact","public"),
+    ("GET","/api/v1/admin/contact"):("clients","/contact","admin"),
     ("GET","/api/v1/reports/sales"):("orders","/reports/sales","admin"),
     ("GET","/api/v1/products"):("inventory","/products","public"),
     ("GET","/api/v1/me"):("clients","/me","client"),

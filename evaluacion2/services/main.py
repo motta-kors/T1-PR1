@@ -1,4 +1,4 @@
-import os, sqlite3, secrets, hashlib, time
+import os, sqlite3, secrets, hashlib, time, re
 from pathlib import Path
 from uuid import uuid4, uuid5, UUID, NAMESPACE_URL
 from tracing import install_trace, operation_id
@@ -49,7 +49,9 @@ def setup():
         if SERVICE=="auth":
             c.execute("CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT UNIQUE,hashed TEXT,salt TEXT,role TEXT)")
             c.execute("CREATE TABLE IF NOT EXISTS tokens(token_hash TEXT PRIMARY KEY,user_id TEXT,expires INTEGER)")
-        if SERVICE=="clients": c.execute("CREATE TABLE IF NOT EXISTS profiles(user_id TEXT PRIMARY KEY,email TEXT,name TEXT)")
+        if SERVICE=="clients":
+            c.execute("CREATE TABLE IF NOT EXISTS profiles(user_id TEXT PRIMARY KEY,email TEXT,name TEXT)")
+            c.execute("CREATE TABLE IF NOT EXISTS contact_messages(id TEXT PRIMARY KEY,name TEXT NOT NULL,email TEXT NOT NULL,message TEXT NOT NULL,created_at INTEGER NOT NULL)")
         if SERVICE=="inventory":
             c.execute("CREATE TABLE IF NOT EXISTS products(id TEXT PRIMARY KEY,name TEXT NOT NULL,price INTEGER NOT NULL,stock INTEGER NOT NULL,active INTEGER DEFAULT 1)")
             c.execute("CREATE TABLE IF NOT EXISTS catalog_init(id INTEGER PRIMARY KEY)")
@@ -82,6 +84,12 @@ async def request_internal(service,method,path,body=None,user="system",role="adm
         except ValueError: msg="Error del servicio"
         raise HTTPException(r.status_code,msg)
     return r.json() if r.content else None
+
+class Contact(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    name: str=Field(min_length=1,max_length=100)
+    email: str=Field(min_length=5,max_length=150)
+    message: str=Field(min_length=5,max_length=2000)
 
 class Register(BaseModel):
     email: str=Field(min_length=5,max_length=150)
@@ -151,6 +159,19 @@ if SERVICE=="auth":
         return {"ok":True}
 
 if SERVICE=="clients":
+    @app.post("/contact",status_code=201)
+    def contact(p:Contact,x_internal_key:str=Header(default="")):
+        verify(x_internal_key)
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+",p.email): raise HTTPException(422,"Correo no válido")
+        mid=str(uuid4())
+        with conn() as c: c.execute("INSERT INTO contact_messages VALUES(?,?,?,?,?)",(mid,p.name,p.email,p.message,int(time.time())))
+        return {"id":mid,"status":"stored"}
+
+    @app.get("/contact")
+    def list_contacts(x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
+        verify(x_internal_key,x_user_id,x_user_role,True)
+        with conn() as c: return [obj(r) for r in c.execute("SELECT * FROM contact_messages ORDER BY rowid DESC LIMIT 100")]
+
     @app.post("/profiles",status_code=201)
     def profile_create(p:dict,x_internal_key:str=Header(default="")):
         verify(x_internal_key)
