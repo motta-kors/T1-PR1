@@ -52,6 +52,12 @@ def setup():
         if SERVICE=="clients": c.execute("CREATE TABLE IF NOT EXISTS profiles(user_id TEXT PRIMARY KEY,email TEXT,name TEXT)")
         if SERVICE=="inventory":
             c.execute("CREATE TABLE IF NOT EXISTS products(id TEXT PRIMARY KEY,name TEXT NOT NULL,price INTEGER NOT NULL,stock INTEGER NOT NULL,active INTEGER DEFAULT 1)")
+            c.execute("CREATE TABLE IF NOT EXISTS catalog_init(id INTEGER PRIMARY KEY)")
+            if not c.execute("SELECT id FROM catalog_init WHERE id=1").fetchone():
+                if not c.execute("SELECT 1 FROM products LIMIT 1").fetchone():
+                    for name,price,stock in [("Cono doble barquillo",4500,30),("Pote familiar 1000 ml",9900,20),("Pote mediano 500 ml",5900,25),("Pistacho y frutos del bosque",6500,15),("Stracciatella artesanal",5900,20),("Chocolate artesanal",5900,20)]:
+                        c.execute("INSERT INTO products VALUES(?,?,?,?,1)",(str(uuid4()),name,price,stock))
+                c.execute("INSERT INTO catalog_init VALUES(1)")
             c.execute("CREATE TABLE IF NOT EXISTS reservations(order_id TEXT PRIMARY KEY,product_id TEXT NOT NULL,quantity INTEGER NOT NULL,unit_price INTEGER)")
             if "unit_price" not in {r["name"] for r in c.execute("PRAGMA table_info(reservations)")}:
                 c.execute("ALTER TABLE reservations ADD COLUMN unit_price INTEGER")

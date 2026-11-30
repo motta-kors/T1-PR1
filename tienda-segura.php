@@ -4,20 +4,17 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tienda segura | Gelato Artesanal</title>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
-<link rel="stylesheet" href="Estilo.css">
-<link rel="stylesheet" href="colores.css">
+
+<link rel="stylesheet" href="colores.css"><link rel="stylesheet" href="css/gelato.css">
 </head>
-<body>
-<nav class="navbar navbar-expand-lg navbar-dark bg-dark"><div class="container">
-<a class="navbar-brand" href="index.php">Gelato Artesanal</a>
-<div class="d-flex gap-3"><a class="text-white" href="tienda-segura.php">Productos</a><a class="text-white" href="contactos.php">Contacto</a></div>
-</div></nav>
-<main class="container my-4">
-<h1>Helados artesanales y pedidos</h1><p>Catálogo de prueba integrado con los servicios privados. Los pagos son simulados: no hay cobros reales.</p>
+<body class="gelato-site"><div class="site-shell">
+<header class="gelato-nav"><a class="wordmark" href="index.php">Gelato<br>Artesanal<span>.</span></a><nav aria-label="Navegación principal"><a href="index.php">Inicio</a><a href="index.php#sabores">Sabores</a><a href="index.php#formatos">Formatos</a><a href="index.php#faq">FAQ</a><a href="contactos.php">Contacto</a></nav><div class="nav-actions"><a href="tienda-segura.php#login">Mi cuenta</a><a href="tienda-segura.php#carrito" class="cart-link" aria-label="Ver carrito">Carrito <span id="cart-count">0</span></a><a class="pill dark" href="tienda-segura.php">Pedir online</a></div></header>
+<main class="shop-shell my-4">
+<div class="shop-title"><p class="eyebrow">TU TIENDA EN LÍNEA</p><h1>Helados artesanales y pedidos</h1><p>Elige tus sabores favoritos. Pagos simulados, sin cobros reales.</p></div>
 <div id="estado" class="alert alert-secondary" role="status">Consultando catálogo...</div>
 <p id="operation" class="small text-muted" aria-live="polite"></p>
 <div class="row g-4">
-<section class="col-lg-7"><h2 class="h4">Catálogo</h2><div id="catalogo" class="row g-3"></div></section>
+<section class="col-lg-7"><section id="carrito" class="cart-panel"><h2 class="h4">Mi carrito</h2><p class="small">Cada sabor se confirma como un pedido independiente. El precio final lo valida el servidor.</p><div id="cart-items"></div><p id="cart-total"></p><a href="#login" class="pill outline">Iniciar sesión</a></section><h2 class="h4">Catálogo</h2><div id="catalogo" class="row g-3"></div></section>
 <section class="col-lg-5">
 <div class="card text-dark mb-3"><div class="card-body">
 <h2 class="h5">Crear cuenta</h2>
@@ -48,6 +45,6 @@
 </div></div>
 </section></div>
 </main>
-<footer class="bg-dark text-white text-center p-3 mt-auto">Gelato Artesanal · 2026 · Demostración académica</footer>
-<style>body{background:var(--crema-base);color:var(--negro-carbon)} .navbar.bg-dark,footer.bg-dark{background-color:var(--negro-carbon)!important} .btn-success{background:var(--verde-salvia);border-color:var(--verde-salvia);color:var(--negro-carbon)} .card{border-color:var(--verde-matcha)} main{overflow-wrap:anywhere} @media(max-width:600px){nav .container{flex-wrap:wrap} input,button{max-width:100%}}</style><script src="tienda-segura.js"></script>
+<footer class="gelato-footer">Gelato Artesanal · 2026 · Demostración académica</footer></div>
+<style>main{overflow-wrap:anywhere}</style><script src="tienda-segura.js"></script>
 </body></html>

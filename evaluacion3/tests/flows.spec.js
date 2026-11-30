@@ -160,3 +160,23 @@ test('P07 comprobante y panel protegido',async({page,request},info)=>{
  await expect(page.locator('#ventas')).toContainText('Ventas pagadas:');
  await page.screenshot({path:info.outputPath('E07-admin.png')});
 });
+
+test('P08 portada responsiva y carrito real',async({page,request},info)=>{
+ const item=await seed(request);
+ await page.goto('/index.php');
+ await expect(page.getByRole('heading',{name:'El auténtico sabor artesanal en cada cucharada'})).toBeVisible();
+ const card=page.locator('#home-products [data-product-id="'+item.id+'"]');
+ await expect(card).toContainText('Stock: 3');
+ await card.locator('input').fill('2');
+ await card.getByRole('button',{name:'Agregar',exact:true}).click();
+ await expect(page.locator('#cart-count')).toHaveText('2');
+ await page.screenshot({path:info.outputPath('E08-portada.png'),fullPage:true});
+ await page.getByRole('link',{name:'Ir a mi carrito'}).click();
+ await expect(page.locator('#cart-items')).toContainText(item.name);
+ await client(page);
+ await page.locator('#cart-items').getByRole('button',{name:'Confirmar pedido'}).click();
+ await expect(page.locator('#estado')).toContainText('Pago pending');
+ await expect(page.locator('#cart-items')).toContainText('Tu carrito está vacío');
+ await expect(page.locator('#pedidos')).toContainText(item.name);
+ await page.screenshot({path:info.outputPath('E08-carrito.png')});
+});

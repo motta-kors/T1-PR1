@@ -1,5 +1,12 @@
 "use strict";
-const BASE = "http://localhost:8000/api/v1";
+const BASE = location.protocol+"//"+location.hostname+":8000/api/v1";
+let catalogProducts=[];
+const cartKey="gelato-cart";
+function getCart(){try{const v=JSON.parse(sessionStorage.getItem(cartKey)||"[]");return Array.isArray(v)?v:[];}catch{return[];}}
+function saveCart(cart){sessionStorage.setItem(cartKey,JSON.stringify(cart));renderCart();}
+function addCart(p,q){const cart=getCart(),existing=cart.find(x=>x.id===p.id),n=q+(existing?Number(existing.quantity):0);if(n>Math.min(50,p.stock)){status("No hay suficiente stock.");return;}if(existing)existing.quantity=n;else cart.push({id:p.id,name:p.name,price:p.price,quantity:n});saveCart(cart);status(p.name+" agregado al carrito.");}
+function renderCart(){const cart=getCart(),root=$("cart-items");root.replaceChildren();$("cart-count").textContent=cart.reduce((n,x)=>n+Number(x.quantity||0),0);let total=0;for(const line of cart){const p=catalogProducts.find(x=>x.id===line.id),row=element("div","","cart-row");row.append(element("span",(p?.name||line.name)+" · "+money(p?.price??line.price)));const input=element("input","","form-control");input.type="number";input.min="1";input.max=String(Math.max(1,Math.min(50,p?.stock??50)));input.value=line.quantity;input.setAttribute("aria-label","Cantidad de "+line.name);input.onchange=()=>{if(input.reportValidity()){line.quantity=Number(input.value);saveCart(cart);}};const remove=element("button","Quitar","btn btn-outline-dark btn-sm");remove.onclick=()=>saveCart(getCart().filter(x=>x.id!==line.id));const order=element("button","Confirmar pedido","btn btn-success btn-sm");order.disabled=!p||p.stock<line.quantity;order.onclick=async()=>{if(await pedir(line.id,Number(line.quantity)))saveCart(getCart().filter(x=>x.id!==line.id));};row.append(input,remove,order);root.append(row);total+=Number(p?.price??line.price)*Number(line.quantity);}if(!cart.length)root.append(element("p","Tu carrito está vacío."));$("cart-total").textContent="Total estimado: "+money(total);}
+function art(name){const n=name.toLowerCase(),a=element("div","","gelato-art "+(n.includes("cono")?"cone":n.includes("1000")?"family":"cup")+" "+(n.includes("choco")?"chocolate":/fruto|frambuesa/.test(n)?"berry":/vainilla|stracciatella/.test(n)?"stracciatella":"pistachio"));a.setAttribute("aria-hidden","true");const v=element("span","","vessel");v.append(element("span","Gelato Artesanal"));a.append(element("span","","scoop scoop-one"),element("span","","scoop scoop-two"),v);return a;}
 let token = null;
 let role = null;
 function setRole(value){role=value; $("admin-panel").hidden=role!=="admin";}
@@ -34,23 +41,26 @@ async function catalogo() {
   status("Consultando catálogo...");
   try {
     const products=await api("/products");
+    catalogProducts=products;
     $("catalogo").replaceChildren();
     $("admin-productos").replaceChildren();
     for (const product of products) {
       const col=element("div","","col-md-6");
       const card=element("div","","card h-100 text-dark");
       const body=element("div","","card-body");
-      body.append(element("h3",product.name,"h5"),element("p","$"+product.price.toLocaleString("es-CL")+" · Stock: "+product.stock));
+      body.append(art(product.name),element("h3",product.name,"h5"),element("p","$"+product.price.toLocaleString("es-CL")+" · Stock: "+product.stock));
       const quantity=element("input","","form-control mb-2");
       quantity.type="number"; quantity.min="1"; quantity.max=String(Math.max(1,Math.min(50,product.stock))); quantity.value="1"; quantity.setAttribute("aria-label","Cantidad de helados");
       const button=element("button","Pedir helados","btn btn-success");
       button.disabled=product.stock<1;
       button.addEventListener("click",()=>{if(quantity.reportValidity()) pedir(product.id,Number(quantity.value));});
-      body.append(quantity,button);card.append(body);col.append(card);$("catalogo").append(col);
+      const add=element("button","Agregar al carrito","btn btn-outline-dark ms-2");add.disabled=product.stock<1;add.onclick=()=>{if(quantity.reportValidity())addCart(product,Number(quantity.value));};
+      body.append(quantity,button,add);card.append(body);col.append(card);$("catalogo").append(col);
       const edit=element("button","Editar "+product.name,"btn btn-outline-dark btn-sm");edit.onclick=async()=>{const name=prompt("Nombre",product.name);if(name===null)return;const price=prompt("Precio",product.price);if(price===null)return;const stock=prompt("Stock",product.stock);if(stock===null)return;try{await api("/products/"+product.id,"PUT",{name,price:Number(price),stock:Number(stock),active:true});await catalogo();}catch(e){status(e.message);}};
       const remove=element("button","Desactivar "+product.name,"btn btn-outline-danger btn-sm");remove.onclick=async()=>{if(!confirm("Desactivar producto?"))return;try{await api("/products/"+product.id,"DELETE");await catalogo();}catch(e){status(e.message);}};$("admin-productos").append(edit,remove);
     }
     if(!products.length)$("catalogo").append(element("p","Aún no hay productos. Un administrador debe agregarlos."));
+    renderCart();
     status("Catálogo cargado.");
   } catch (err) { status("No se pudo obtener el catálogo: "+err.message); }
 }
@@ -59,19 +69,23 @@ async function pedir(id,quantity) {
   if(buying)return; buying=true;
   try {
     const order=await api("/orders","POST",{product_id:id,quantity,purchase_key:purchaseKey(id,quantity)});
-    if(order.status!=="pending"){purchaseKeys.delete(id+":"+quantity);await pedidos();status("El pedido ya existe: "+order.id);return;}
+    if(order.status!=="pending"){purchaseKeys.delete(id+":"+quantity);await pedidos();status("El pedido ya existe: "+order.id);return true;}
     const payment=await api("/payments/"+order.id,"POST",{});
     status("Pedido creado por $"+order.total.toLocaleString("es-CL")+". Pago "+payment.status+" (sandbox, sin cobro real).");
     await Promise.all([catalogo(),pedidos()]);
     purchaseKeys.delete(id+":"+quantity);
     status("Pedido "+order.id+" · Pago "+payment.status+" (simulado)");
+    return true;
   } catch(err){status("Operación no completada: "+err.message+". Revisa tus pedidos antes de reintentar.");} finally {buying=false;}
 }
 async function pedidos() {
   $("pedidos").replaceChildren();
+  const session=token;
   if(!token){$("pedidos").append(element("li","Inicia sesión para ver tus pedidos.","list-group-item"));return;}
   try{
     const result=await api("/graphql","POST",{query:"query { myOrders { id quantity total status product { name } } }"});
+    if(session!==token)return;
+    $("pedidos").replaceChildren();
     if(result.errors)throw new Error(result.errors[0].message);
     for(const o of result.data.myOrders){
       const li=element("li",(o.product?.name || "Producto no disponible")+" · "+o.quantity+" u. · $"+o.total+" · "+o.status+" · "+o.id,"list-group-item");
@@ -85,7 +99,7 @@ async function pedidos() {
       $("pedidos").append(li);
     }
     if(!result.data.myOrders.length)$("pedidos").append(element("li","Sin pedidos.","list-group-item"));
-  }catch(err){status("Error consultando pedidos: "+err.message);}
+  }catch(err){if(session===token)status("Error consultando pedidos: "+err.message);}
 }
 $("registro").addEventListener("submit",async event=>{
   event.preventDefault();
@@ -97,7 +111,7 @@ $("login").addEventListener("submit",async event=>{
   try{const result=await api("/auth/login","POST",formData(event.target));token=result.access_token;setRole(result.role);event.target.reset();const profile=await api("/me");$("perfil").textContent=profile.name;status("Sesión iniciada.");await pedidos();await sales();}
   catch(err){status("Acceso: "+err.message);}
 });
-$("salir").addEventListener("click",async()=>{try{if(token)await api("/auth/logout","POST",{});}catch(err){}finally{token=null;purchaseKeys.clear();$("reporte").textContent="";$("perfil").textContent="";status("Sesión cerrada.");await pedidos();}});
+$("salir").addEventListener("click",async()=>{try{if(token)await api("/auth/logout","POST",{});}catch(err){}finally{token=null;setRole(null);purchaseKeys.clear();$("ventas").textContent="Sin consultar.";$("perfil").textContent="";status("Sesión cerrada.");await pedidos();}});
 $("producto").addEventListener("submit",async event=>{
   event.preventDefault();
   const data=formData(event.target);
@@ -108,4 +122,4 @@ $("producto").addEventListener("submit",async event=>{
 });
 $("recargar").addEventListener("click",pedidos);
 $("actualizar-ventas").addEventListener("click",sales);
-catalogo();pedidos();
+renderCart();catalogo();pedidos();
