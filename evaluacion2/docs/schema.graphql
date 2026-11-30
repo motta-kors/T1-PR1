@@ -1,3 +1,6 @@
 type Product { id: ID!, name: String!, price: Int!, stock: Int! }
 type OrderDetail { id: ID!, quantity: Int!, total: Int!, status: String!, product: Product }
-type Query { myOrders: [OrderDetail!]! }
+type CartItem { product_id: ID!, name: String!, quantity: Int!, flavors: [String!]!, unit_price: Int!, total: Int!, product: Product }
+type CartPayment { id: ID!, order_id: ID!, amount: Int!, status: String!, mode: String! }
+type CartPurchase { id: ID!, items: [CartItem!]!, subtotal: Int!, discount: Int!, total: Int!, status: String!, payment_id: ID!, created_at: Int!, payment: CartPayment }
+type Query { myOrders: [OrderDetail!]!, myPurchases: [CartPurchase!]! }

@@ -579,6 +579,15 @@ if SERVICE=="payments":
             if not row or row["id"]!=str(p.id) or row["amount"]!=p.amount: raise HTTPException(409,"Pago incompatible")
             return {**obj(row),"mode":"sandbox"}
 
+    @app.post("/cart-payment/batch")
+    def batch_cart_payments(ids:list[UUID],x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
+        system_payment(x_internal_key,x_user_id,x_user_role)
+        if len(ids)>50: raise HTTPException(422,"Máximo 50 compras")
+        if not ids: return []
+        with conn() as c:
+            rows=c.execute("SELECT * FROM payments WHERE order_id IN ("+",".join("?" for _ in ids)+")",tuple(map(str,ids))).fetchall()
+            return [{**obj(r),"mode":"sandbox"} for r in rows]
+
     @app.get("/cart-payment/{oid}")
     def read_cart_payment(oid:UUID,x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
         system_payment(x_internal_key,x_user_id,x_user_role)

@@ -56,3 +56,18 @@ def test_atomic_cart_discount_personalization():
     assert (stock(a),stock(b))==(2,1)
 
     assert call("GET",cancel.rsplit("/",1)[0]+"/payment",client).json()["status"]=="cancelled"
+
+    query={"query":"query { myPurchases { id total status items { name quantity flavors unit_price product { id stock } } payment { id amount status } } }"}
+    response=call("POST","/api/v1/graphql",client,json=query)
+    assert response.status_code==200,response.text
+    assert not response.json().get("errors"),response.text
+    purchases={p["id"]:p for p in response.json()["data"]["myPurchases"]}
+    assert purchases[oid]["payment"]["status"]=="paid"
+    assert purchases[oid]["payment"]["amount"]==9000
+    assert purchases[oid]["items"][0]["product"]["id"]==a
+    assert purchases[oid]["items"][0]["product"]["stock"]==2
+    assert purchases[second.json()["id"]]["payment"]["status"]=="cancelled"
+    assert call("POST","/api/v1/graphql",other,json=query).json()["data"]["myPurchases"]==[]
+    assert call("POST","/api/v1/graphql",json=query).status_code==401
+    assert call("POST","/api/v1/graphql",client,json={"query":"{ a:myPurchases { id } b:myPurchases { id } }"}).status_code==400
+    assert call("POST","/api/v1/cart-payment/batch",admin,json=[oid]).status_code==404
