@@ -1,0 +1,1 @@
+Fotografías académicas aportadas por el equipo. Copiar los siete WebP en css/productos/: bombones, brownie, paleta, paleta-corazon, familiar-1000, individual-250 y mediano-500. Las imágenes no representan productos comerciales reales. El catálogo y la tienda usan las mismas asociaciones por nombre. No se modifican precios ni stock.
