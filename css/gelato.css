@@ -20,3 +20,6 @@
 .photo-feature>img{display:block;width:100%;max-width:340px;height:auto;aspect-ratio:1;object-fit:cover;border-radius:22px;justify-self:center;box-shadow:0 8px 20px #392d1b20}@media(max-width:760px){.photo-feature>img{max-width:250px}}
 
 .careers-section{margin:30px 0 45px;text-align:center;scroll-margin-top:24px}.careers-section h2{font-family:Georgia,serif;font-size:clamp(28px,4vw,42px);color:#71391f;margin:10px 0}.careers-section p{max-width:650px;margin:12px auto}.careers-section .pill{margin-top:12px}
+
+/* Compact photography only in the three service cards. */
+.services-cards .format-card .product-photo{display:block;width:100%;height:clamp(180px,20vw,255px);max-height:255px;aspect-ratio:auto;object-fit:contain;object-position:center;border-radius:16px;background:#f3f1ed;margin:0 auto 12px}@media(max-width:760px){.services-cards .format-card .product-photo{height:220px;max-height:220px}}
