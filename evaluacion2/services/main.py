@@ -57,7 +57,7 @@ def setup():
             c.execute("CREATE TABLE IF NOT EXISTS catalog_init(id INTEGER PRIMARY KEY)")
             if not c.execute("SELECT id FROM catalog_init WHERE id=1").fetchone():
                 if not c.execute("SELECT 1 FROM products LIMIT 1").fetchone():
-                    for name,price,stock in [("Cono doble barquillo",4500,30),("Pote familiar 1000 ml",9900,20),("Pote mediano 500 ml",5900,25),("Pistacho y frutos del bosque",6500,15),("Stracciatella artesanal",5900,20),("Chocolate artesanal",5900,20)]:
+                    for name,price,stock in [("Limón Menta Jengibre",4500,30),("Pote familiar 1000 ml",9900,20),("Pote mediano 500 ml",5900,25),("Pistacho y frutos del bosque",6500,15),("Stracciatella artesanal",5900,20),("Chocolate artesanal",5900,20)]:
                         c.execute("INSERT INTO products VALUES(?,?,?,?,1)",(str(uuid4()),name,price,stock))
                 c.execute("INSERT INTO catalog_init VALUES(1)")
             c.execute("CREATE TABLE IF NOT EXISTS catalog_expansion(id INTEGER PRIMARY KEY)")
@@ -75,6 +75,11 @@ def setup():
                 if not c.execute("SELECT 1 FROM products WHERE name='Paleta de corazón'").fetchone():
                     c.execute("INSERT INTO products VALUES(?,?,?,?,1)",(str(uuid4()),"Paleta de corazón",2900,30))
                 c.execute("INSERT INTO catalog_revision_250 VALUES(1)")
+            c.execute("CREATE TABLE IF NOT EXISTS catalog_revision_limon(id INTEGER PRIMARY KEY)")
+            if not c.execute("SELECT id FROM catalog_revision_limon WHERE id=1").fetchone():
+                if not c.execute("SELECT 1 FROM products WHERE name='Limón Menta Jengibre'").fetchone():
+                    c.execute("UPDATE products SET name='Limón Menta Jengibre' WHERE name='Cono doble barquillo'")
+                c.execute("INSERT INTO catalog_revision_limon VALUES(1)")
             c.execute("CREATE TABLE IF NOT EXISTS cart_purchases(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,purchase_key TEXT NOT NULL,request_json TEXT NOT NULL,items_json TEXT NOT NULL,subtotal INTEGER NOT NULL,discount INTEGER NOT NULL,total INTEGER NOT NULL,status TEXT NOT NULL,payment_id TEXT NOT NULL,created_at INTEGER NOT NULL,UNIQUE(user_id,purchase_key))")
             c.execute("CREATE TABLE IF NOT EXISTS cart_promotions(code TEXT PRIMARY KEY,percent INTEGER NOT NULL,min_total INTEGER NOT NULL,active INTEGER NOT NULL)")
             c.execute("INSERT OR IGNORE INTO cart_promotions VALUES('GELATO10',10,10000,1)")
@@ -204,7 +209,7 @@ if SERVICE=="clients":
         if not r: raise HTTPException(404,"Perfil no encontrado")
         return obj(r)
 
-FLAVORS=("Pistacho","Chocolate","Vainilla","Stracciatella","Frutos del bosque","Lúcuma")
+FLAVORS=("Pistacho","Chocolate","Vainilla","Stracciatella","Frutos del bosque","Lúcuma","Limón Menta Jengibre")
 class CartLine(BaseModel):
     model_config=ConfigDict(extra="forbid")
     product_id: UUID
@@ -226,7 +231,7 @@ class Promotion(BaseModel):
 def flavor_limit(name):
     n=name.lower()
     if n=="pote familiar 1000 ml": return 4
-    if n in ("cono doble barquillo","pote mediano 500 ml","pote individual 250 ml"): return 2
+    if n in ("pote mediano 500 ml","pote individual 250 ml"): return 2
     return 0
 
 def cart_identity(key,user,role,admin=False):
@@ -261,7 +266,7 @@ if SERVICE=="inventory":
     @app.get("/cart/options")
     def cart_options(x_internal_key:str=Header(default="")):
         verify(x_internal_key)
-        return {"flavors":FLAVORS,"formats":{"Pote individual 250 ml":2,"Cono doble barquillo":2,"Pote mediano 500 ml":2,"Pote familiar 1000 ml":4}}
+        return {"flavors":FLAVORS,"formats":{"Pote individual 250 ml":2,"Pote mediano 500 ml":2,"Pote familiar 1000 ml":4}}
 
     @app.get("/promotions")
     def promotions(x_internal_key:str=Header(default="")):
