@@ -14,7 +14,7 @@
 <div id="estado" class="alert alert-secondary" role="status">Consultando catálogo...</div>
 <p id="operation" class="small text-muted" aria-live="polite"></p>
 <div class="row g-4">
-<section class="col-lg-7"><section id="carrito" class="cart-panel"><h2 class="h4">Mi carrito</h2><p class="small">Cada sabor se confirma como un pedido independiente. El precio final lo valida el servidor.</p><div id="cart-items"></div><p id="cart-total"></p><button id="confirm-all" class="pill dark" type="button">Confirmar carrito completo</button><p class="small">Se crean pedidos independientes; si uno falla, los restantes no se procesan automáticamente.</p><a href="#login" class="pill outline">Iniciar sesión</a></section><h2 class="h4">Catálogo</h2><div id="catalogo" class="row g-3"></div></section>
+<section class="col-lg-7"><section id="carrito" class="cart-panel"><h2 class="h4">Mi carrito</h2><p class="small">Personaliza tus formatos y confirma todos los productos en una única compra.</p><div id="cart-items"></div><p id="cart-total"></p><label for="cart-coupon">Cupón promocional</label><div class="d-flex gap-2 my-2"><input id="cart-coupon" class="form-control" placeholder="GELATO10" maxlength="30"><button id="quote-cart" class="pill outline" type="button">Calcular descuento</button></div><p id="cart-discount" role="status"></p><p class="small" id="promo-list"></p><button id="confirm-all" class="pill dark" type="button">Confirmar carrito completo</button><p class="small">El servidor confirma todas las líneas juntas o rechaza la compra completa. Pago simulado único.</p><a href="#login" class="pill outline">Iniciar sesión</a></section><h2 class="h4">Catálogo</h2><div id="catalogo" class="row g-3"></div></section>
 <section class="col-lg-5">
 <div class="card text-dark mb-3"><div class="card-body">
 <h2 class="h5">Crear cuenta</h2>
@@ -32,10 +32,10 @@
 </div></div>
 <div class="card text-dark mb-3"><div class="card-body">
 <h2 class="h5">Mi cuenta y pedidos</h2><p id="perfil"></p><button id="recargar" class="btn btn-outline-dark mb-2">Actualizar pedidos</button>
-<ul id="pedidos" class="list-group"></ul></div></div>
+<ul id="pedidos" class="list-group"></ul><h2 class="h5 mt-3">Compras multiproducto</h2><ul id="cart-history" class="list-group"></ul></div></div>
 <div class="card text-dark" id="admin-panel" hidden><div class="card-body">
 <h2 class="h5">Resumen de ventas</h2><p id="ventas">Sin consultar.</p><button id="actualizar-ventas" class="btn btn-outline-dark mb-3" type="button">Actualizar ventas</button>
-<h2 class="h5">Mensajes de contacto</h2><button id="actualizar-contactos" type="button" class="btn btn-outline-dark mb-2">Consultar mensajes</button><ul id="mensajes-contacto" class="list-group mb-3"></ul><h2 class="h5">Administrar catálogo</h2>
+<h2 class="h5">Mensajes de contacto</h2><button id="actualizar-contactos" type="button" class="btn btn-outline-dark mb-2">Consultar mensajes</button><ul id="mensajes-contacto" class="list-group mb-3"></ul><h2 class="h5">Administrar promociones</h2><form id="promotion-form" class="vstack gap-2 mb-3"><input name="code" required maxlength="30" placeholder="Código" class="form-control"><input name="percent" required type="number" min="1" max="50" placeholder="Descuento %" class="form-control"><input name="min_total" required type="number" min="0" max="10000000" placeholder="Compra mínima CLP" class="form-control"><label><input name="active" type="checkbox" checked> Activa</label><button class="pill dark" type="submit">Guardar promoción</button></form><h2 class="h5">Administrar catálogo</h2>
 
 <p class="small">Solo funciona con una cuenta de administrador creada desde el servidor.</p>
 <form id="producto" class="vstack gap-2"><input class="form-control" name="name" required placeholder="Sabor o presentación de helado">

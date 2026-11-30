@@ -1,4 +1,4 @@
-import os, sqlite3, secrets, hashlib, time, re
+import os, sqlite3, secrets, hashlib, time, re, json
 from pathlib import Path
 from uuid import uuid4, uuid5, UUID, NAMESPACE_URL
 from tracing import install_trace, operation_id
@@ -66,6 +66,9 @@ def setup():
                     if not c.execute("SELECT 1 FROM products WHERE name=?",(name,)).fetchone():
                         c.execute("INSERT INTO products VALUES(?,?,?,?,1)",(str(uuid4()),name,price,stock))
                 c.execute("INSERT INTO catalog_expansion VALUES(1)")
+            c.execute("CREATE TABLE IF NOT EXISTS cart_purchases(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,purchase_key TEXT NOT NULL,request_json TEXT NOT NULL,items_json TEXT NOT NULL,subtotal INTEGER NOT NULL,discount INTEGER NOT NULL,total INTEGER NOT NULL,status TEXT NOT NULL,payment_id TEXT NOT NULL,created_at INTEGER NOT NULL,UNIQUE(user_id,purchase_key))")
+            c.execute("CREATE TABLE IF NOT EXISTS cart_promotions(code TEXT PRIMARY KEY,percent INTEGER NOT NULL,min_total INTEGER NOT NULL,active INTEGER NOT NULL)")
+            c.execute("INSERT OR IGNORE INTO cart_promotions VALUES('GELATO10',10,10000,1)")
             c.execute("CREATE TABLE IF NOT EXISTS reservations(order_id TEXT PRIMARY KEY,product_id TEXT NOT NULL,quantity INTEGER NOT NULL,unit_price INTEGER)")
             if "unit_price" not in {r["name"] for r in c.execute("PRAGMA table_info(reservations)")}:
                 c.execute("ALTER TABLE reservations ADD COLUMN unit_price INTEGER")
@@ -192,7 +195,127 @@ if SERVICE=="clients":
         if not r: raise HTTPException(404,"Perfil no encontrado")
         return obj(r)
 
+FLAVORS=("Pistacho","Chocolate","Vainilla","Stracciatella","Frutos del bosque","Lúcuma")
+class CartLine(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+    product_id: UUID
+    quantity: int=Field(ge=1,le=50)
+    flavors: list[str]=Field(default_factory=list,max_length=4)
+class CartQuote(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+    items: list[CartLine]=Field(min_length=1,max_length=20)
+    coupon: str=Field(default="",max_length=30)
+class CartPurchase(CartQuote):
+    purchase_key: UUID
+class Promotion(BaseModel):
+    model_config=ConfigDict(extra="forbid",str_strip_whitespace=True)
+    code: str=Field(min_length=3,max_length=30,pattern=r"^[A-Za-z0-9_-]+$")
+    percent: int=Field(ge=1,le=50)
+    min_total: int=Field(ge=0,le=10000000)
+    active: bool=True
+
+def flavor_limit(name):
+    n=name.lower()
+    if n=="pote familiar 1000 ml": return 4
+    if n in ("cono doble barquillo","pote mediano 500 ml"): return 2
+    return 0
+
+def cart_identity(key,user,role,admin=False):
+    verify(key,user,role,admin)
+    if not user: raise HTTPException(401,"Sesión requerida")
+
+def calculate_cart(c,p):
+    lines=[]; stock_by_product={}
+    for line in p.items:
+        pid=str(line.product_id)
+        product=c.execute("SELECT * FROM products WHERE id=? AND active=1",(pid,)).fetchone()
+        if not product: raise HTTPException(404,"Producto no disponible")
+        limit=flavor_limit(product["name"])
+        if len(set(line.flavors))!=len(line.flavors) or any(f not in FLAVORS for f in line.flavors) or len(line.flavors)>limit:
+            raise HTTPException(422,"Selección de sabores no válida para el formato")
+        stock_by_product[pid]=stock_by_product.get(pid,0)+line.quantity
+        if stock_by_product[pid]>product["stock"]: raise HTTPException(409,"Stock insuficiente: "+product["name"])
+        lines.append({"product_id":pid,"name":product["name"],"quantity":line.quantity,"flavors":line.flavors,"unit_price":product["price"],"total":product["price"]*line.quantity})
+    subtotal=sum(l["total"] for l in lines)
+    discount=0
+    if p.coupon.strip():
+        promo=c.execute("SELECT * FROM cart_promotions WHERE code=? AND active=1",(p.coupon.strip().upper(),)).fetchone()
+        if not promo: raise HTTPException(422,"Cupón no válido")
+        if subtotal<promo["min_total"]: raise HTTPException(422,"Compra mínima para el cupón: "+str(promo["min_total"]))
+        discount=subtotal*promo["percent"]//100
+    return {"items":lines,"subtotal":subtotal,"discount":discount,"total":subtotal-discount},stock_by_product
+
+def cart_view(row):
+    return {"id":row["id"],"items":json.loads(row["items_json"]),"subtotal":row["subtotal"],"discount":row["discount"],"total":row["total"],"status":row["status"],"payment_id":row["payment_id"],"mode":"sandbox","created_at":row["created_at"]}
+
 if SERVICE=="inventory":
+    @app.get("/cart/options")
+    def cart_options(x_internal_key:str=Header(default="")):
+        verify(x_internal_key)
+        return {"flavors":FLAVORS,"formats":{"Cono doble barquillo":2,"Pote mediano 500 ml":2,"Pote familiar 1000 ml":4}}
+
+    @app.get("/promotions")
+    def promotions(x_internal_key:str=Header(default="")):
+        verify(x_internal_key)
+        with conn() as c: return [obj(r) for r in c.execute("SELECT * FROM cart_promotions WHERE active=1 ORDER BY code")]
+
+    @app.post("/promotions")
+    def set_promotion(p:Promotion,x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
+        cart_identity(x_internal_key,x_user_id,x_user_role,True)
+        with conn() as c: c.execute("INSERT INTO cart_promotions VALUES(?,?,?,?) ON CONFLICT(code) DO UPDATE SET percent=excluded.percent,min_total=excluded.min_total,active=excluded.active",(p.code.upper(),p.percent,p.min_total,int(p.active)))
+        return {"ok":True,"code":p.code.upper()}
+
+    @app.post("/cart/quote")
+    def cart_quote(p:CartQuote,x_internal_key:str=Header(default="")):
+        verify(x_internal_key)
+        with conn() as c:
+            c.execute("BEGIN")
+            return calculate_cart(c,p)[0]
+
+    @app.post("/cart/purchases",status_code=201)
+    def purchase_cart(p:CartPurchase,x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
+        cart_identity(x_internal_key,x_user_id,x_user_role)
+        key=str(p.purchase_key)
+        payload=json.dumps(p.model_dump(mode="json",exclude={"purchase_key"}),sort_keys=True,ensure_ascii=False)
+        with conn() as c:
+            c.execute("BEGIN IMMEDIATE")
+            existing=c.execute("SELECT * FROM cart_purchases WHERE user_id=? AND purchase_key=?",(x_user_id,key)).fetchone()
+            if existing:
+                if existing["request_json"]!=payload: raise HTTPException(409,"Clave de compra reutilizada con otros datos")
+                return cart_view(existing)
+            quote,stock=calculate_cart(c,p)
+            for pid,quantity in stock.items():
+                changed=c.execute("UPDATE products SET stock=stock-? WHERE id=? AND active=1 AND stock>=?",(quantity,pid,quantity))
+                if not changed.rowcount: raise HTTPException(409,"Stock insuficiente")
+            oid,payment_id=str(uuid4()),str(uuid4())
+            c.execute("INSERT INTO cart_purchases VALUES(?,?,?,?,?,?,?,?,?,?,?)",(oid,x_user_id,key,payload,json.dumps(quote["items"],ensure_ascii=False),quote["subtotal"],quote["discount"],quote["total"],"pending",payment_id,int(time.time())))
+            return cart_view(c.execute("SELECT * FROM cart_purchases WHERE id=?",(oid,)).fetchone())
+
+    @app.get("/cart/purchases")
+    def list_cart_purchases(x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
+        cart_identity(x_internal_key,x_user_id,x_user_role)
+        with conn() as c:
+            rows=c.execute("SELECT * FROM cart_purchases ORDER BY rowid DESC LIMIT 100") if x_user_role=="admin" else c.execute("SELECT * FROM cart_purchases WHERE user_id=? ORDER BY rowid DESC LIMIT 100",(x_user_id,))
+            return [cart_view(r) for r in rows]
+
+    @app.post("/cart/purchases/{oid}/{action}")
+    def transition_cart(oid:UUID,action:str,x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
+        if action not in ("confirm","cancel"): raise HTTPException(404,"Acción no válida")
+        cart_identity(x_internal_key,x_user_id,x_user_role,action=="confirm")
+        with conn() as c:
+            c.execute("BEGIN IMMEDIATE")
+            row=c.execute("SELECT * FROM cart_purchases WHERE id=?",(str(oid),)).fetchone()
+            if not row: raise HTTPException(404,"Compra no encontrada")
+            if row["user_id"]!=x_user_id and x_user_role!="admin": raise HTTPException(403,"Compra ajena")
+            target="paid" if action=="confirm" else "cancelled"
+            if row["status"]==target: return cart_view(row)
+            if row["status"]!="pending": raise HTTPException(409,"Estado incompatible")
+            if action=="cancel":
+                for line in json.loads(row["items_json"]):
+                    c.execute("UPDATE products SET stock=stock+? WHERE id=?",(line["quantity"],line["product_id"]))
+            c.execute("UPDATE cart_purchases SET status=? WHERE id=?",(target,str(oid)))
+            return cart_view(c.execute("SELECT * FROM cart_purchases WHERE id=?",(str(oid),)).fetchone())
+
     @app.get("/products")
     def list_products(x_internal_key:str=Header(default="")):
         verify(x_internal_key)

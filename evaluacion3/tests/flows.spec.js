@@ -213,3 +213,23 @@ test('P10 navegación y catálogo de productos',async({page,request},info)=>{
 test('P11 identidad visual y logo local',async({page},info)=>{for(const path of ['/index.php','/empresa.php','/servicios.php','/productos.php','/contactos.php','/tienda-segura.php']){await page.goto(path);const logo=page.locator('.gelato-nav .brand-logo img');await expect(logo).toBeVisible();await expect.poll(()=>logo.evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);await expect(logo).toHaveAttribute('alt','Gelato Artesanal');}await page.goto('/index.php');const label=page.locator('.gelato-art .vessel span').first();await expect(label).toHaveCSS('background-image',/gelato-logo\.webp/);await page.screenshot({path:info.outputPath('E11-logo.png'),fullPage:true});});
 
 test('P12 filtro de categorías y carta',async({page},info)=>{await page.goto('/productos.php');await expect(page.locator('#home-status')).toContainText('Catálogo actualizado');await page.locator('#product-category').selectOption('paletas');const card=page.locator('#home-products [data-category=paletas]').first();await expect(card).toBeVisible();await expect(page.locator('#home-products [data-category=helados]').first()).toBeHidden();await page.screenshot({path:info.outputPath('E12-categorias.png')});});
+
+test('P13 compra conjunta con cupón real',async({page,request},info)=>{
+ const a=await seed(request),b=await seed(request);
+ const admin=await login(request,process.env.ADMIN_EMAIL,process.env.ADMIN_PASSWORD);
+ const code='TEST'+randomUUID().replaceAll('-','').slice(0,12);
+ expect((await request.post(api+'/admin/promotions',{headers:headers(admin),data:{code,percent:10,min_total:0,active:true}})).status()).toBe(200);
+ await page.goto('/index.php');
+ for(const p of [a,b]) await page.locator('#home-products [data-product-id="'+p.id+'"]').getByRole('button',{name:'Agregar',exact:true}).click();
+ await page.getByRole('link',{name:'Ir a mi carrito'}).click();
+ await client(page);
+ await page.locator('#cart-coupon').fill(code);
+ await page.locator('#quote-cart').click();
+ await expect(page.locator('#cart-discount')).toContainText('Descuento');
+ await page.locator('#confirm-all').click();
+ await expect(page.locator('#estado')).toContainText('Compra registrada');
+ await expect(page.locator('#cart-history')).toContainText(a.name);
+ await expect(page.locator('#cart-history')).toContainText(b.name);
+ await expect(page.locator('#cart-items')).toContainText('Tu carrito está vacío');
+ await page.screenshot({path:info.outputPath('E13-compra-conjunta.png'),fullPage:true});
+});

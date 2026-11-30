@@ -30,6 +30,12 @@ async def trace(request: Request, call_next):
 
 # Lista cerrada: el navegador no elige destinos internos, políticas ni cabeceras de identidad.
 ROUTES={
+    ("GET","/api/v1/cart/options"):("inventory","/cart/options","public"),
+    ("GET","/api/v1/promotions"):("inventory","/promotions","public"),
+    ("POST","/api/v1/admin/promotions"):("inventory","/promotions","admin"),
+    ("POST","/api/v1/cart/quote"):("inventory","/cart/quote","public"),
+    ("POST","/api/v1/cart/purchases"):("inventory","/cart/purchases","client"),
+    ("GET","/api/v1/cart/purchases"):("inventory","/cart/purchases","client"),
     ("POST","/api/v1/contact"):("clients","/contact","public"),
     ("GET","/api/v1/admin/contact"):("clients","/contact","admin"),
     ("GET","/api/v1/reports/sales"):("orders","/reports/sales","admin"),
@@ -96,6 +102,8 @@ async def gateway(remaining:str,request:Request):
         match=("payments","/payments/"+pieces[1],"client")
     if not match and len(pieces)==3 and pieces[0]=="sandbox" and pieces[1]=="confirm" and valid_id(pieces[2]) and request.method=="POST":
         match=("payments","/sandbox/confirm/"+pieces[2],"admin")
+    if not match and len(pieces)==4 and pieces[:2]==["cart","purchases"] and valid_id(pieces[2]) and pieces[3] in ("confirm","cancel") and request.method=="POST":
+        match=("inventory","/cart/purchases/"+pieces[2]+"/"+pieces[3],"admin" if pieces[3]=="confirm" else "client")
     if not match: raise HTTPException(404,"Ruta no permitida")
     service,target,policy=match
     identity=None;token=None
