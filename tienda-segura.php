@@ -46,5 +46,5 @@
 </section></div>
 </main>
 <footer class="gelato-footer"><a class="wordmark brand-logo footer-logo" href="index.php"><img src="css/gelato-logo.webp" width="64" height="64" alt="Gelato Artesanal"></a><span>Gelato Artesanal · 2026 · Demostración académica</span></footer></div>
-<style>main{overflow-wrap:anywhere}</style><script src="tienda-segura.js"></script>
+<style>main{overflow-wrap:anywhere}</style><script src="tienda-segura.js?v=2"></script>
 </body></html>
