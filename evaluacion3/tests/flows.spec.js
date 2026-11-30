@@ -182,3 +182,30 @@ test('P08 portada responsiva y carrito real',async({page,request},info)=>{
 });
 
 test('P09 contacto responsivo y persistencia',async({page,request},info)=>{await page.goto('/index.php');await page.getByRole('navigation').getByRole('link',{name:'Contacto'}).click();await expect(page.getByRole('heading',{name:'Conversemos sobre gelato.'})).toBeVisible();await page.locator('#contactName').fill('Cliente ficticio');await page.locator('#contactEmail').fill('demo@example.test');const message='Consulta ficticia '+randomUUID();await page.locator('#comment').fill(message);await page.getByRole('button',{name:'Enviar mensaje'}).click();await expect(page.locator('#contact-status')).toContainText('Mensaje registrado correctamente');expect((await request.get(api+'/admin/contact')).status()).toBe(401);const admin=await login(request,process.env.ADMIN_EMAIL,process.env.ADMIN_PASSWORD);const res=await request.get(api+'/admin/contact',{headers:headers(admin)});expect(res.status()).toBe(200);expect((await res.json()).some(r=>r.message===message)).toBeTruthy();await page.screenshot({path:info.outputPath('E09-contacto.png'),fullPage:true});});
+
+test('P10 navegación y catálogo de productos',async({page,request},info)=>{
+ const item=await seed(request);
+ await page.goto('/index.php');
+ await page.getByRole('navigation').getByRole('link',{name:'Empresa',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Pasión por el gelato artesanal'})).toBeVisible();
+ await page.screenshot({path:info.outputPath('E10-empresa.png'),fullPage:true});
+ await page.getByRole('navigation').getByRole('link',{name:'Servicios',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Disfruta Gelato Artesanal a tu manera.'})).toBeVisible();
+ await page.screenshot({path:info.outputPath('E10-servicios.png'),fullPage:true});
+ await page.getByRole('navigation').getByRole('link',{name:'Productos',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Encuentra tu sabor favorito.'})).toBeVisible();
+ const card=page.locator('#home-products [data-product-id="'+item.id+'"]');
+ await expect(card).toContainText('Stock: 3');
+ await page.locator('#product-search').fill('no-existe-'+randomUUID());
+ await expect(card).toBeHidden();
+ await expect(page.locator('#search-empty')).toBeVisible();
+ await page.locator('#product-search').fill(item.name);
+ await expect(card).toBeVisible();
+ await card.getByRole('button',{name:'Agregar',exact:true}).click();
+ await expect(page.locator('#cart-count')).toHaveText('1');
+ await page.screenshot({path:info.outputPath('E10-productos.png'),fullPage:true});
+ await page.getByRole('navigation').getByRole('link',{name:'Empresa',exact:true}).click();
+ await expect(page.locator('#cart-count')).toHaveText('1');
+ await page.getByRole('link',{name:'Ver carrito'}).click();
+ await expect(page.locator('#cart-items')).toContainText(item.name);
+});

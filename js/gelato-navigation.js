@@ -1,0 +1,1 @@
+"use strict";function updateNavCart(){try{const cart=JSON.parse(sessionStorage.getItem("gelato-cart")||"[]");document.getElementById("cart-count").textContent=Array.isArray(cart)?cart.reduce((n,x)=>n+Number(x.quantity||0),0):0;}catch{}}updateNavCart();window.addEventListener("pageshow",updateNavCart);
