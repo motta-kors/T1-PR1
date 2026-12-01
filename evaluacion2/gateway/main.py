@@ -1,4 +1,5 @@
-import os, secrets
+import os, secrets, time, hashlib
+from collections import OrderedDict, deque
 from tracing import install_trace, operation_id
 from uuid import UUID, uuid4
 from contextvars import ContextVar
@@ -27,6 +28,40 @@ async def trace(request: Request, call_next):
         return response
     finally:
         operation_id.reset(marker)
+
+# Local sliding-window limits. Never trust caller-provided forwarded IP headers.
+WINDOW=60
+BUCKETS=OrderedDict()
+MAX_BUCKETS=10000
+def allow_request(key,limit):
+    now=time.monotonic()
+    if key not in BUCKETS:
+        if len(BUCKETS)>=MAX_BUCKETS:
+            oldest=next(iter(BUCKETS))
+            if BUCKETS[oldest] and now-BUCKETS[oldest][-1]<WINDOW:
+                return False
+            BUCKETS.popitem(last=False)
+        BUCKETS[key]=deque()
+    q=BUCKETS[key]
+    while q and now-q[0]>=WINDOW: q.popleft()
+    BUCKETS.move_to_end(key)
+    if len(q)>=limit: return False
+    q.append(now)
+    return True
+
+@app.middleware("http")
+async def rate_limit(request:Request,call_next):
+    if not request.url.path.startswith("/api/v1/") or request.method=="OPTIONS":
+        return await call_next(request)
+    ip=request.client.host if request.client else "unknown"
+    path=request.url.path
+    # General IP ceiling plus tighter login/register limits; no tokens in logs.
+    if not allow_request(("general",ip),int(os.getenv("API_RATE_LIMIT","1200"))):
+        return JSONResponse({"detail":"Demasiadas solicitudes"},status_code=429,headers={"Retry-After":"60"})
+    if path in ("/api/v1/auth/login","/api/v1/auth/register"):
+        if not allow_request((path,ip),int(os.getenv("AUTH_RATE_LIMIT","120"))):
+            return JSONResponse({"detail":"Demasiados intentos de autenticación"},status_code=429,headers={"Retry-After":"60"})
+    return await call_next(request)
 
 # Lista cerrada: el navegador no elige destinos internos, políticas ni cabeceras de identidad.
 ROUTES={

@@ -1,4 +1,4 @@
-import os, sqlite3, secrets, hashlib, time, re, json
+import os, sqlite3, secrets, hashlib, time, re, json, asyncio
 from pathlib import Path
 from uuid import uuid4, uuid5, UUID, NAMESPACE_URL
 from tracing import install_trace, operation_id
@@ -333,6 +333,14 @@ if SERVICE=="inventory":
             c.execute("UPDATE cart_purchases SET status=? WHERE id=?",(target,str(oid)))
             return cart_view(c.execute("SELECT * FROM cart_purchases WHERE id=?",(str(oid),)).fetchone())
 
+    @app.get("/recovery/cart-reservations")
+    def recovery_reservations(x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
+        verify(x_internal_key,x_user_id,x_user_role,True)
+        if x_user_id!="system": raise HTTPException(403,"Operación interna")
+        with conn() as c:
+            rows=c.execute("SELECT * FROM cart_purchases WHERE status='pending' ORDER BY created_at").fetchall()
+        return [{**cart_view(r),"user_id":r["user_id"],"purchase_key":r["purchase_key"],"request_json":r["request_json"]} for r in rows]
+
     @app.get("/cart/reservations/{oid}")
     def get_cart_reservation(oid:UUID,x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
         cart_identity(x_internal_key,x_user_id,x_user_role)
@@ -469,6 +477,40 @@ if SERVICE=="orders":
         await request_internal("inventory","POST",f"/cart/reservations/{oid}/{action}",user=x_user_id,role=x_user_role)
         with conn() as c: c.execute("UPDATE cart_purchases SET status=? WHERE id=? AND status=?",(target,oid,working))
         return cart_view(cart_row(oid))
+
+    async def reconcile_once():
+        # Recover reservations committed before Orders could persist them.
+        snapshots=await request_internal("inventory","GET","/recovery/cart-reservations")
+        for snapshot in snapshots:
+            try:
+                row=cart_row(snapshot["id"])
+                if not row or row["status"]=="creating":
+                    await materialize_cart(snapshot)
+            except Exception:
+                log.warning("recovery deferred for cart %s",snapshot["id"])
+        with conn() as c:
+            rows=c.execute("SELECT id,status FROM cart_purchases WHERE status IN ('confirming','cancelling') ORDER BY created_at").fetchall()
+        for row in rows:
+            try:
+                await cart_transition(UUID(row["id"]),"confirm" if row["status"]=="confirming" else "cancel",KEY,"system","admin")
+            except Exception:
+                log.warning("recovery transition deferred for cart %s",row["id"])
+
+    async def reconciliation_loop():
+        while True:
+            await asyncio.sleep(10)
+            try: await reconcile_once()
+            except Exception: log.warning("recovery dependencies unavailable; will retry")
+
+    @app.on_event("startup")
+    async def start_reconciliation():
+        app.state.reconciliation=asyncio.create_task(reconciliation_loop())
+
+    @app.on_event("shutdown")
+    async def stop_reconciliation():
+        app.state.reconciliation.cancel()
+        try: await app.state.reconciliation
+        except asyncio.CancelledError: pass
 
     @app.get("/cart/purchases/{oid}/payment")
     async def cart_payment(oid:UUID,x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):

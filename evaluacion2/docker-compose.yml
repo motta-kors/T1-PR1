@@ -85,6 +85,8 @@ services:
     environment:
       INTERNAL_SERVICE_KEY_FILE: /run/secrets/internal_key
       FRONTEND_ORIGIN: http://localhost:8081
+      API_RATE_LIMIT: ${API_RATE_LIMIT:-1200}
+      AUTH_RATE_LIMIT: ${AUTH_RATE_LIMIT:-120}
     command: ["uvicorn","gateway.main:app","--host","0.0.0.0","--port","8000"]
     depends_on:
       auth:
