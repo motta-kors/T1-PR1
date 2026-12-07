@@ -1,11 +1,7 @@
-import os, secrets, time, hashlib
+import os, time
 from collections import OrderedDict, deque
 from tracing import install_trace, operation_id
-from uuid import UUID, uuid4
-from contextvars import ContextVar
-import logging
-operation_id = ContextVar('operation_id', default='')
-log = logging.getLogger('uvicorn.error')
+from uuid import UUID
 import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -15,19 +11,6 @@ KEY=__import__("pathlib").Path(os.environ["INTERNAL_SERVICE_KEY_FILE"]).read_tex
 HOSTS={x:f"http://{x}:8000" for x in ("auth","inventory","orders","clients","payments","graphql","analytics")}
 app=FastAPI(title="Gelato Artesanal - API Gateway",version="2.0")
 app.add_middleware(CORSMiddleware,allow_origins=[x.strip() for x in os.getenv("FRONTEND_ORIGIN","http://localhost:8081").split(",")],allow_methods=["GET","POST","PUT","DELETE"],allow_headers=["Authorization","Content-Type"],expose_headers=["X-Operation-ID"])
-install_trace(app,"gateway",public=True)
-
-@app.middleware("http")
-async def trace(request: Request, call_next):
-    op=str(uuid4())
-    marker=operation_id.set(op)
-    try:
-        response=await call_next(request)
-        response.headers["X-Operation-ID"]=op
-        log.info("operation_id=%s service=gateway method=%s status=%s",op,request.method,response.status_code)
-        return response
-    finally:
-        operation_id.reset(marker)
 
 # Local sliding-window limits. Never trust caller-provided forwarded IP headers.
 WINDOW=60
@@ -62,6 +45,8 @@ async def rate_limit(request:Request,call_next):
         if not allow_request((path,ip),int(os.getenv("AUTH_RATE_LIMIT","120"))):
             return JSONResponse({"detail":"Demasiados intentos de autenticación"},status_code=429,headers={"Retry-After":"60"})
     return await call_next(request)
+
+install_trace(app,"gateway",public=True)
 
 # Lista cerrada: el navegador no elige destinos internos, políticas ni cabeceras de identidad.
 ROUTES={
@@ -107,7 +92,6 @@ async def who(request):
     token=authorization[7:].strip()
     if not token: raise HTTPException(401,"Token requerido")
     r=await upstream("auth","POST","/introspect",{"token":token})
-    if r.status_code>=500: raise HTTPException(503,"Autenticación temporalmente no disponible")
     if r.status_code>=500: raise HTTPException(503,"Autenticación temporalmente no disponible")
     data=__import__("json").loads(r.body)
     if not data.get("active"): raise HTTPException(401,"Sesión inválida o expirada")
