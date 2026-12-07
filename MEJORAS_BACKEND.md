@@ -86,6 +86,13 @@ Se mantienen rutas, esquemas, pagos sandbox y mecanismos de idempotencia existen
 
 No se agregan dependencias ni endpoints públicos. Los registros del trazador no incluyen cuerpos, tokens, claves ni rutas. La duración mide hasta obtener la respuesta del middleware, no la transmisión completa. No se ejecutaron Docker ni pruebas. Validar correlación entre gateway y servicios, duración y niveles mediante `docker compose logs --tail=100 gateway auth inventory orders payments clients`. Quedan pendientes métricas agregadas, alertas, trazabilidad de tareas de fondo y monitoreo centralizado.
 
+## 2026-12-07 — Pruebas de regresión e integración continua
+
+- `evaluacion2/tests/test_backend_regression.py`: cuatro pruebas HTTP para identificador generado por gateway, trazabilidad de 401, respuesta uniforme de credenciales inválidas y revocación por logout, y longitud del correo. [Commit 84b3551](https://github.com/motta-kors/T1-PR1/commit/84b355139f9f16ec0e58091a533d862c5c6c6700).
+- `.github/workflows/evaluacion3.yml`: añade `mejoras-backend` al disparador push del flujo existente, que prepara el secreto local, inicia Docker, ejecuta Pytest y Playwright y guarda evidencias. [Commit aed0d3e](https://github.com/motta-kors/T1-PR1/commit/aed0d3e4356fd3a1b529b0ac141b73baa871e2c8).
+
+Pruebas añadidas, no certificadas como aprobadas. Ejecutar únicamente contra un entorno aislado de pruebas (se crean usuarios ficticios). Pendiente comprobar resultados de Actions, pruebas específicas de fallos de dependencias, índices, recuperación de cancelaciones, revocación administrativa y duración de logs. No se modificaron datos reales ni frontend.
+
 ## Próximas mejoras propuestas (no implementadas)
 
 - [x] Manejo inicial de errores y excepciones en el Gateway (validación pendiente).
@@ -98,7 +105,8 @@ No se agregan dependencias ni endpoints públicos. Los registros del trazador no
 - [x] Recuperación inicial de cancelaciones y aislamiento de fallos (validación pendiente).
 - [ ] Reconciliación de pagos individuales, reservas huérfanas y concurrencia.
 - [x] Monitoreo inicial mediante logs y duración (validación pendiente).
-- [ ] Métricas agregadas, alertas y pruebas automatizadas.
+- [x] Pruebas iniciales de regresión y configuración CI (ejecución pendiente de confirmar).
+- [ ] Métricas agregadas, alertas y cobertura adicional de pruebas.
 - [ ] Actualización de documentación técnica.
 
 Cada nueva mejora deberá registrar fecha, archivos, commit, motivo y estado de validación.
