@@ -99,6 +99,10 @@ Se crea [DOCUMENTACION_BACKEND.md](DOCUMENTACION_BACKEND.md) con arquitectura Me
 
 La [ejecución 40](https://github.com/motta-kors/T1-PR1/actions/runs/47899871690) del commit 6c8a1ec finalizó con `startup_failure`; la consulta de jobs devolvió una lista vacía. Causa exacta no confirmada. No hay resultados de Pytest ni Playwright de esa ejecución. Se cierra la etapa documental, no la aceptación funcional.
 
+## 2026-12-07 — Diagnóstico adicional de GitHub Actions
+
+Las ejecuciones 47899871690, 47901038061 y [47901040337](https://github.com/motta-kors/T1-PR1/actions/runs/47901040337) finalizaron con startup_failure; la última no tiene jobs. El workflow está activo y su contenido coincide exactamente con evaluacion-3 salvo la inclusión de mejoras-backend en el filtro de ramas. La [ejecución anterior de evaluacion-3](https://github.com/motta-kors/T1-PR1/actions/runs/46697151218) fue exitosa, pero no valida esta rama. El intento de reejecutar jobs fallidos devolvió HTTP 403: This workflow run cannot be retried. No se confirma causa exacta. El entorno de revisión no dispone de Docker y el clon por Git falló por resolución DNS. No se cambió el workflow sin evidencia de defecto. Revisar anotación de inicio en la interfaz Actions, permisos/políticas y disponibilidad de runners; ejecutar validación local aislada según DOCUMENTACION_BACKEND.md. Estado: bloqueado, sin resultados funcionales de la rama.
+
 ## Próximas mejoras propuestas (no implementadas)
 
 - [x] Manejo inicial de errores y excepciones en el Gateway (validación pendiente).
