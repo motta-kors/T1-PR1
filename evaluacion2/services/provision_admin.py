@@ -12,6 +12,7 @@ with conn() as c:
     if row:
         c.execute("UPDATE users SET hashed=?,salt=?,role='admin' WHERE id=?",(hash_password(password,salt),salt,row["id"]))
         admin_id=row["id"]
+        c.execute("DELETE FROM tokens WHERE user_id=?", (admin_id,))
         print("Cuenta administradora actualizada")
     else:
         admin_id=str(uuid4())
