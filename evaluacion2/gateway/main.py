@@ -1,8 +1,10 @@
-import os, time
+import os, time, json, logging
 from collections import OrderedDict, deque
 from tracing import install_trace, operation_id
 from uuid import UUID
 import httpx
+
+log = logging.getLogger('uvicorn.error')
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
@@ -79,8 +81,15 @@ async def upstream(service,method,path,body=None,identity=None,token=None):
     try:
         async with httpx.AsyncClient(timeout=20) as client:
             r=await client.request(method,HOSTS[service]+path,json=body,headers=headers)
+    except httpx.TimeoutException:
+        log.warning("operation_id=%s service=%s error=timeout", operation_id.get(), service)
+        raise HTTPException(504,"Tiempo de espera del servicio agotado")
     except httpx.RequestError:
+        log.warning("operation_id=%s service=%s error=connection", operation_id.get(), service)
         raise HTTPException(503,"Servicio temporalmente no disponible")
+    if r.status_code >= 500:
+        log.warning("operation_id=%s service=%s upstream_status=%s", operation_id.get(), service, r.status_code)
+        raise HTTPException(r.status_code if r.status_code in (503, 504) else 502,"Error del servicio interno")
     if r.status_code==204: return Response(status_code=204)
     try: payload=r.json()
     except ValueError: raise HTTPException(502,"Respuesta inválida del servicio")
@@ -92,9 +101,20 @@ async def who(request):
     token=authorization[7:].strip()
     if not token: raise HTTPException(401,"Token requerido")
     r=await upstream("auth","POST","/introspect",{"token":token})
-    if r.status_code>=500: raise HTTPException(503,"Autenticación temporalmente no disponible")
-    data=__import__("json").loads(r.body)
-    if not data.get("active"): raise HTTPException(401,"Sesión inválida o expirada")
+    if r.status_code in (401, 403):
+        raise HTTPException(401,"Sesión inválida o expirada")
+    if r.status_code != 200:
+        raise HTTPException(502,"Respuesta inválida de autenticación")
+    try:
+        data=json.loads(r.body)
+    except (ValueError, AttributeError):
+        raise HTTPException(502,"Respuesta inválida de autenticación")
+    if not isinstance(data, dict) or not isinstance(data.get("active"), bool):
+        raise HTTPException(502,"Respuesta inválida de autenticación")
+    if not data["active"]:
+        raise HTTPException(401,"Sesión inválida o expirada")
+    if not isinstance(data.get("user_id"), str) or not data["user_id"] or data.get("role") not in ("client", "admin"):
+        raise HTTPException(502,"Identidad inválida del servicio de autenticación")
     return data,token
 
 @app.get("/health")
