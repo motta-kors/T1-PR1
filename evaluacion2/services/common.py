@@ -92,7 +92,7 @@ def setup():
         if SERVICE=="payments": c.execute("CREATE TABLE IF NOT EXISTS payments(id TEXT PRIMARY KEY,order_id TEXT UNIQUE,amount INTEGER,status TEXT)")
 
 def verify(key,user=None,role=None,admin=False):
-    if not secrets.compare_digest(key or "",KEY): raise HTTPException(403,"Servicio no autorizado")
+    if not secrets.compare_digest((key or "").encode("utf-8"),KEY.encode("utf-8")): raise HTTPException(403,"Servicio no autorizado")
     if admin and (not user or role!="admin"): raise HTTPException(403,"Administrador requerido")
 
 def obj(row): return dict(row) if row else None
@@ -121,7 +121,7 @@ class Register(BaseModel):
     name: str=Field(min_length=1,max_length=100)
     password: str=Field(min_length=10,max_length=128)
 class Login(BaseModel):
-    email: str
+    email: str=Field(min_length=1,max_length=150)
     password: str=Field(min_length=1,max_length=128)
 class Product(BaseModel):
     model_config = ConfigDict(extra="forbid")
