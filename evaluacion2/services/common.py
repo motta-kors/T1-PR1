@@ -91,6 +91,30 @@ def setup():
             c.execute("CREATE TABLE IF NOT EXISTS cart_purchases(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,purchase_key TEXT NOT NULL,request_json TEXT NOT NULL,items_json TEXT NOT NULL,subtotal INTEGER NOT NULL,discount INTEGER NOT NULL,total INTEGER NOT NULL,status TEXT NOT NULL,payment_id TEXT NOT NULL,created_at INTEGER NOT NULL,UNIQUE(user_id,purchase_key))")
         if SERVICE=="payments": c.execute("CREATE TABLE IF NOT EXISTS payments(id TEXT PRIMARY KEY,order_id TEXT UNIQUE,amount INTEGER,status TEXT)")
 
+        # Índices aditivos: se crean también sobre bases existentes, sin borrar datos.
+        indexes = {
+            "auth": (
+                "CREATE INDEX IF NOT EXISTS idx_tokens_expires ON tokens(expires)",
+                "CREATE INDEX IF NOT EXISTS idx_tokens_user ON tokens(user_id)",
+            ),
+            "inventory": (
+                "CREATE INDEX IF NOT EXISTS idx_products_active_name ON products(active,name)",
+                "CREATE INDEX IF NOT EXISTS idx_products_active_stock_name ON products(active,stock,name)",
+                "CREATE INDEX IF NOT EXISTS idx_cart_status_created ON cart_purchases(status,created_at)",
+            ),
+            "orders": (
+                "CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id)",
+                "CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status)",
+                "CREATE INDEX IF NOT EXISTS idx_cart_status_created ON cart_purchases(status,created_at)",
+            ),
+            "payments": (
+                "CREATE INDEX IF NOT EXISTS idx_payments_status ON payments(status)",
+            ),
+        }
+        for statement in indexes.get(SERVICE, ()):
+            c.execute(statement)
+
+
 def verify(key,user=None,role=None,admin=False):
     if not secrets.compare_digest((key or "").encode("utf-8"),KEY.encode("utf-8")): raise HTTPException(403,"Servicio no autorizado")
     if admin and (not user or role!="admin"): raise HTTPException(403,"Administrador requerido")
