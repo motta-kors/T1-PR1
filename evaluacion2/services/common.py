@@ -5,9 +5,7 @@ from tracing import install_trace, operation_id
 from contextlib import contextmanager
 import httpx
 from fastapi import FastAPI, HTTPException, Header, Request
-from contextvars import ContextVar
 import logging
-operation_id = ContextVar("operation_id", default="")
 log = logging.getLogger("uvicorn.error")
 from pydantic import BaseModel, Field, ConfigDict
 
@@ -17,18 +15,6 @@ DB = Path("/data") / f"{SERVICE}.db"
 URL = {n: f"http://{n}:8000" for n in ("auth","inventory","orders","clients","payments")}
 app = FastAPI(title=f"{SERVICE} (privado)", docs_url=None, redoc_url=None)
 install_trace(app,SERVICE)
-
-@app.middleware("http")
-async def trace(request: Request, call_next):
-    op = request.headers.get("x-operation-id", "")
-    marker = operation_id.set(op)
-    try:
-        response = await call_next(request)
-        if op:
-            log.info("operation_id=%s service=%s method=%s status=%s", op, SERVICE, request.method, response.status_code)
-        return response
-    finally:
-        operation_id.reset(marker)
 
 @contextmanager
 def conn():
