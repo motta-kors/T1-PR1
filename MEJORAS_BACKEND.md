@@ -53,13 +53,22 @@ Revisión posterior: se restauran las importaciones de `app` y `log` en `orders_
 
 Objetivo: separar responsabilidades sin cambiar rutas, lógica de negocio, esquemas SQLite, Docker Compose ni frontend. La separación de modelos y persistencia por dominio queda pendiente; `common.py` sigue concentrando utilidades. No se ejecutaron Docker ni pruebas; verificar arranque de los cinco servicios, rutas, provisión de administrador y flujos completos de compra.
 
+## 2026-12-07 — Refuerzo de seguridad y sesiones
+
+- `evaluacion2/services/auth_routes.py`: cálculo scrypt también para correos inexistentes mediante hash y salt ficticios, para reducir diferencias temporales (no garantiza tiempo constante de toda la solicitud); validación Pydantic de tokens de 1 a 128 caracteres; eliminación de sesiones expiradas tras autenticación correcta. [Commit 1cd56ba](https://github.com/motta-kors/T1-PR1/commit/1cd56ba72c58266e05526423fceabab014ccf620).
+- `evaluacion2/services/provision_admin.py`: revocación de tokens existentes en la misma transacción al actualizar credenciales o rol de administrador. [Commit f4fbc6d](https://github.com/motta-kors/T1-PR1/commit/f4fbc6dccf26edba8297bfcb5cc3dfce289f6e1b).
+- `evaluacion2/services/common.py`: correo de login limitado a 1–150 caracteres y comparación de claves internas como bytes UTF-8 mediante compare_digest. [Commit 8dfda6a](https://github.com/motta-kors/T1-PR1/commit/8dfda6ae4ebef6f8a9e9d6c77759206be56d89c9).
+
+Se conserva scrypt, expiración de 30 minutos, Docker y frontend. No se ejecutaron pruebas. Validar login válido/inválido, tokens malformados (422), expiración, revocación tras reprovisión y claves incorrectas. La clave compartida, rotación automatizada y TLS siguen pendientes. La eliminación de tokens vencidos se realiza al iniciar sesión correctamente, no mediante tarea periódica.
+
 ## Próximas mejoras propuestas (no implementadas)
 
 - [x] Manejo inicial de errores y excepciones en el Gateway (validación pendiente).
 - [ ] Manejo de errores dentro de los microservicios.
 - [x] Modularización inicial de rutas (validación pendiente).
 - [ ] Separación adicional de modelos y persistencia.
-- [ ] Seguridad y gestión de credenciales.
+- [x] Refuerzo inicial de autenticación y sesiones (validación pendiente).
+- [ ] Claves independientes, rotación de credenciales y TLS.
 - [ ] Persistencia y consistencia entre pedidos, pagos e inventario.
 - [ ] Monitoreo y pruebas automatizadas.
 - [ ] Actualización de documentación técnica.
