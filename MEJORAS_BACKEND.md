@@ -79,6 +79,13 @@ Archivo: `evaluacion2/services/orders_routes.py`. [Commit 8897bb2](https://githu
 
 Se mantienen rutas, esquemas, pagos sandbox y mecanismos de idempotencia existentes. No se ejecutaron Docker ni pruebas. Validar interrupción de inventario durante cancelación, recuperación tras reinicio, repetición de cancelación, stock restaurado una sola vez y permisos. Sigue pendiente resolver reservas individuales huérfanas durante creación y reconciliar pagos individuales interrumpidos o pendientes tras cancelación; no se garantiza atomicidad distribuida.
 
+## 2026-12-07 — Monitoreo y observabilidad
+
+- `evaluacion2/tracing.py`: medición de duración de solicitudes con `perf_counter`, campo `duration_ms` y niveles INFO (resto), WARNING (429), ERROR (5xx o excepción). [Commit a93c2f9](https://github.com/motta-kors/T1-PR1/commit/a93c2f9ad53158540b9e84f4ca82a893c18b1294).
+- `evaluacion2/services/common.py`: eliminación del middleware y ContextVar duplicados; se conserva el contexto compartido de `tracing.py` para propagar identificadores validados en llamadas internas. [Commit 9d82116](https://github.com/motta-kors/T1-PR1/commit/9d821167bbe73dd8893487db926a1ddb52aaaabf).
+
+No se agregan dependencias ni endpoints públicos. Los registros del trazador no incluyen cuerpos, tokens, claves ni rutas. La duración mide hasta obtener la respuesta del middleware, no la transmisión completa. No se ejecutaron Docker ni pruebas. Validar correlación entre gateway y servicios, duración y niveles mediante `docker compose logs --tail=100 gateway auth inventory orders payments clients`. Quedan pendientes métricas agregadas, alertas, trazabilidad de tareas de fondo y monitoreo centralizado.
+
 ## Próximas mejoras propuestas (no implementadas)
 
 - [x] Manejo inicial de errores y excepciones en el Gateway (validación pendiente).
@@ -90,7 +97,8 @@ Se mantienen rutas, esquemas, pagos sandbox y mecanismos de idempotencia existen
 - [x] Optimización inicial de SQLite mediante índices (validación pendiente).
 - [x] Recuperación inicial de cancelaciones y aislamiento de fallos (validación pendiente).
 - [ ] Reconciliación de pagos individuales, reservas huérfanas y concurrencia.
-- [ ] Monitoreo y pruebas automatizadas.
+- [x] Monitoreo inicial mediante logs y duración (validación pendiente).
+- [ ] Métricas agregadas, alertas y pruebas automatizadas.
 - [ ] Actualización de documentación técnica.
 
 Cada nueva mejora deberá registrar fecha, archivos, commit, motivo y estado de validación.
