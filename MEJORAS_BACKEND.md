@@ -69,6 +69,16 @@ Se añaden nueve índices no únicos mediante `CREATE INDEX IF NOT EXISTS` despu
 
 No se eliminan datos, tablas ni volúmenes; se mantiene SQLite y el esquema de columnas. Los índices se aplican al arrancar los servicios. Pueden aumentar el espacio y coste de escritura; no se ha medido la mejora. No se ejecutaron Docker ni pruebas. Validar sobre copia de bases existentes, comparar conteos y `PRAGMA integrity_check`, comprobar `EXPLAIN QUERY PLAN` y medir tiempos antes/después. Revisar concurrencia, transacciones y recuperación en una etapa posterior.
 
+## 2026-12-07 — Consistencia y recuperación de pedidos
+
+Archivo: `evaluacion2/services/orders_routes.py`. [Commit 8897bb2](https://github.com/motta-kors/T1-PR1/commit/8897bb21fa7abd32e747817d01914e1b3ef58c2f).
+
+- La reconciliación existente (intervalo de 10 segundos) también reintenta cancelaciones de pedidos individuales en estado `cancelling`, utilizando la liberación idempotente de inventario existente.
+- Una cancelación ya completada devuelve `cancelled` sin repetir la liberación, después de comprobar la autorización.
+- Un error HTTP al consultar reservas de recuperación no impide intentar las transiciones locales pendientes de carritos y pedidos.
+
+Se mantienen rutas, esquemas, pagos sandbox y mecanismos de idempotencia existentes. No se ejecutaron Docker ni pruebas. Validar interrupción de inventario durante cancelación, recuperación tras reinicio, repetición de cancelación, stock restaurado una sola vez y permisos. Sigue pendiente resolver reservas individuales huérfanas durante creación y reconciliar pagos individuales interrumpidos o pendientes tras cancelación; no se garantiza atomicidad distribuida.
+
 ## Próximas mejoras propuestas (no implementadas)
 
 - [x] Manejo inicial de errores y excepciones en el Gateway (validación pendiente).
@@ -78,7 +88,8 @@ No se eliminan datos, tablas ni volúmenes; se mantiene SQLite y el esquema de c
 - [x] Refuerzo inicial de autenticación y sesiones (validación pendiente).
 - [ ] Claves independientes, rotación de credenciales y TLS.
 - [x] Optimización inicial de SQLite mediante índices (validación pendiente).
-- [ ] Persistencia, concurrencia y consistencia entre pedidos, pagos e inventario.
+- [x] Recuperación inicial de cancelaciones y aislamiento de fallos (validación pendiente).
+- [ ] Reconciliación de pagos individuales, reservas huérfanas y concurrencia.
 - [ ] Monitoreo y pruebas automatizadas.
 - [ ] Actualización de documentación técnica.
 
