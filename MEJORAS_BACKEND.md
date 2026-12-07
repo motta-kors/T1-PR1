@@ -49,6 +49,8 @@ Se extraen las rutas de `evaluacion2/services/main.py` a cinco módulos con `API
 
 Commit de integración: [c570508](https://github.com/motta-kors/T1-PR1/commit/c57050828fe4bae22cdd247a1cda5dc7cb105048).
 
+Revisión posterior: se restauran las importaciones de `app` y `log` en `orders_routes.py` para mantener la tarea de reconciliación y sus registros ([d826d07](https://github.com/motta-kors/T1-PR1/commit/d826d0765085c72cee70d3157da6a39cd40ffe24)). Revisión estática de decoradores: auth 4, clients 4, inventory 17, orders 15, payments 7.
+
 Objetivo: separar responsabilidades sin cambiar rutas, lógica de negocio, esquemas SQLite, Docker Compose ni frontend. La separación de modelos y persistencia por dominio queda pendiente; `common.py` sigue concentrando utilidades. No se ejecutaron Docker ni pruebas; verificar arranque de los cinco servicios, rutas, provisión de administrador y flujos completos de compra.
 
 ## Próximas mejoras propuestas (no implementadas)
