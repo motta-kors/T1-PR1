@@ -61,6 +61,14 @@ Objetivo: separar responsabilidades sin cambiar rutas, lógica de negocio, esque
 
 Se conserva scrypt, expiración de 30 minutos, Docker y frontend. No se ejecutaron pruebas. Validar login válido/inválido, tokens malformados (422), expiración, revocación tras reprovisión y claves incorrectas. La clave compartida, rotación automatizada y TLS siguen pendientes. La eliminación de tokens vencidos se realiza al iniciar sesión correctamente, no mediante tarea periódica.
 
+## 2026-12-07 — Optimización inicial de SQLite
+
+Archivo: `evaluacion2/services/common.py`. [Commit 80d74e3](https://github.com/motta-kors/T1-PR1/commit/80d74e3ea7fc4d8b184b3f462595dfbd7401f073).
+
+Se añaden nueve índices no únicos mediante `CREATE INDEX IF NOT EXISTS` después de crear las tablas correspondientes: auth (`tokens.expires`, `tokens.user_id`); inventory (`products(active,name)`, `products(active,stock,name)`, `cart_purchases(status,created_at)`); orders (`orders.user_id`, `orders.status`, `cart_purchases(status,created_at)`); payments (`payments.status`). Clients conserva sus índices existentes. Se seleccionaron según consultas reales de los módulos de rutas y revocación de sesiones. No se añaden índices redundantes sobre claves primarias o restricciones únicas existentes.
+
+No se eliminan datos, tablas ni volúmenes; se mantiene SQLite y el esquema de columnas. Los índices se aplican al arrancar los servicios. Pueden aumentar el espacio y coste de escritura; no se ha medido la mejora. No se ejecutaron Docker ni pruebas. Validar sobre copia de bases existentes, comparar conteos y `PRAGMA integrity_check`, comprobar `EXPLAIN QUERY PLAN` y medir tiempos antes/después. Revisar concurrencia, transacciones y recuperación en una etapa posterior.
+
 ## Próximas mejoras propuestas (no implementadas)
 
 - [x] Manejo inicial de errores y excepciones en el Gateway (validación pendiente).
@@ -69,7 +77,8 @@ Se conserva scrypt, expiración de 30 minutos, Docker y frontend. No se ejecutar
 - [ ] Separación adicional de modelos y persistencia.
 - [x] Refuerzo inicial de autenticación y sesiones (validación pendiente).
 - [ ] Claves independientes, rotación de credenciales y TLS.
-- [ ] Persistencia y consistencia entre pedidos, pagos e inventario.
+- [x] Optimización inicial de SQLite mediante índices (validación pendiente).
+- [ ] Persistencia, concurrencia y consistencia entre pedidos, pagos e inventario.
 - [ ] Monitoreo y pruebas automatizadas.
 - [ ] Actualización de documentación técnica.
 
