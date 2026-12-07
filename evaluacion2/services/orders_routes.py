@@ -2,7 +2,7 @@ import os, sqlite3, secrets, hashlib, time, re, json, asyncio
 from uuid import uuid4, uuid5, UUID, NAMESPACE_URL
 from fastapi import APIRouter, HTTPException, Header, Request
 from pydantic import BaseModel, Field, ConfigDict
-from .common import (SERVICE, KEY, DB, URL, conn, verify, obj, hash_password, request_internal,
+from .common import (app, log, SERVICE, KEY, DB, URL, conn, verify, obj, hash_password, request_internal,
     Contact, Register, Login, Product, Order, Reserve, FLAVORS, CartLine, CartQuote,
     CartPurchase, Promotion, flavor_limit, cart_identity, calculate_cart, cart_view)
 
