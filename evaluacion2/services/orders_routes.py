@@ -65,7 +65,11 @@ async def cart_transition(oid:UUID,action:str,x_internal_key:str=Header(default=
 
 async def reconcile_once():
     # Recover reservations committed before Orders could persist them.
-    snapshots=await request_internal("inventory","GET","/recovery/cart-reservations")
+    try:
+        snapshots=await request_internal("inventory","GET","/recovery/cart-reservations")
+    except HTTPException:
+        log.warning("recovery inventory unavailable; continuing local transitions")
+        snapshots=[]
     for snapshot in snapshots:
         try:
             row=cart_row(snapshot["id"])
@@ -80,6 +84,15 @@ async def reconcile_once():
             await cart_transition(UUID(row["id"]),"confirm" if row["status"]=="confirming" else "cancel",KEY,"system","admin")
         except Exception:
             log.warning("recovery transition deferred for cart %s",row["id"])
+
+    # Recover interrupted cancellations of individual orders as well.
+    with conn() as c:
+        singles=c.execute("SELECT id FROM orders WHERE status='cancelling'").fetchall()
+    for row in singles:
+        try:
+            await cancel(row["id"],KEY,"system","admin")
+        except Exception:
+            log.warning("recovery cancellation deferred for order %s",row["id"])
 
 async def reconciliation_loop():
     while True:
@@ -177,6 +190,7 @@ def get_order(oid:str,x_internal_key:str=Header(default=""),x_user_id:str=Header
 async def cancel(oid:str,x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
     verify(x_internal_key)
     current=get_order(oid,x_internal_key,x_user_id,x_user_role)
+    if current["status"]=="cancelled": return {"status":"cancelled"}
     if current["status"] not in ("pending","cancelling"): raise HTTPException(409,"No se puede anular")
     # Transición atómica pending -> cancelling: impide competir con paid.
     if current["status"]=="pending":
