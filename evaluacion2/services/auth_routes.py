@@ -8,6 +8,15 @@ from .common import (SERVICE, KEY, DB, URL, conn, verify, obj, hash_password, re
 
 router = APIRouter()
 
+# Igualar el trabajo criptográfico incluso cuando el correo no existe.
+DUMMY_SALT = secrets.token_hex(16)
+DUMMY_HASH = hash_password(secrets.token_hex(32), DUMMY_SALT)
+
+class SessionToken(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    token: str = Field(min_length=1, max_length=128)
+
+
 @router.post("/register",status_code=201)
 async def register(p:Register,x_internal_key:str=Header(default="")):
     verify(x_internal_key)
@@ -28,23 +37,26 @@ def login(p:Login,x_internal_key:str=Header(default="")):
     verify(x_internal_key)
     with conn() as c:
         u=c.execute("SELECT * FROM users WHERE email=?",(p.email.strip().lower(),)).fetchone()
-        if not u or not secrets.compare_digest(u["hashed"],hash_password(p.password,u["salt"])):
+        candidate = hash_password(p.password, u["salt"] if u else DUMMY_SALT)
+        valid = secrets.compare_digest(u["hashed"] if u else DUMMY_HASH, candidate)
+        if not u or not valid:
             raise HTTPException(401,"Credenciales inválidas")
+        c.execute("DELETE FROM tokens WHERE expires<=?", (int(time.time()),))
         token=secrets.token_urlsafe(32)
         c.execute("INSERT INTO tokens VALUES(?,?,?)",(hashlib.sha256(token.encode()).hexdigest(),u["id"],int(time.time())+1800))
     return {"access_token":token,"token_type":"bearer","expires_in":1800,"role":u["role"]}
 
 @router.post("/introspect")
-def introspect(p:dict,x_internal_key:str=Header(default="")):
+def introspect(p:SessionToken,x_internal_key:str=Header(default="")):
     verify(x_internal_key)
-    token=p.get("token","")
+    token=p.token
     with conn() as c:
         u=c.execute("SELECT u.id,u.role FROM tokens t JOIN users u ON u.id=t.user_id WHERE t.token_hash=? AND t.expires>?",(hashlib.sha256(token.encode()).hexdigest(),int(time.time()))).fetchone()
     return {"active":bool(u),"user_id":u["id"] if u else None,"role":u["role"] if u else None}
 
 @router.post("/logout")
-def logout(p:dict,x_internal_key:str=Header(default="")):
+def logout(p:SessionToken,x_internal_key:str=Header(default="")):
     verify(x_internal_key)
-    with conn() as c: c.execute("DELETE FROM tokens WHERE token_hash=?",(hashlib.sha256(p.get("token","").encode()).hexdigest(),))
+    with conn() as c: c.execute("DELETE FROM tokens WHERE token_hash=?",(hashlib.sha256(p.token.encode()).hexdigest(),))
     return {"ok":True}
 
