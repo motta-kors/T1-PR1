@@ -93,6 +93,12 @@ No se agregan dependencias ni endpoints públicos. Los registros del trazador no
 
 Pruebas añadidas, no certificadas como aprobadas. Ejecutar únicamente contra un entorno aislado de pruebas (se crean usuarios ficticios). Pendiente comprobar resultados de Actions, pruebas específicas de fallos de dependencias, índices, recuperación de cancelaciones, revocación administrativa y duración de logs. No se modificaron datos reales ni frontend.
 
+## 2026-12-07 — Documentación técnica y revisión de CI
+
+Se crea [DOCUMENTACION_BACKEND.md](DOCUMENTACION_BACKEND.md) con arquitectura Mermaid, tecnologías, comparación, instalación, pruebas y limitaciones. [Commit 2dce493](https://github.com/motta-kors/T1-PR1/commit/2dce493e4325e6ea3c6b3897c903717098944da3).
+
+La [ejecución 40](https://github.com/motta-kors/T1-PR1/actions/runs/47899871690) del commit 6c8a1ec finalizó con `startup_failure`; la consulta de jobs devolvió una lista vacía. Causa exacta no confirmada. No hay resultados de Pytest ni Playwright de esa ejecución. Se cierra la etapa documental, no la aceptación funcional.
+
 ## Próximas mejoras propuestas (no implementadas)
 
 - [x] Manejo inicial de errores y excepciones en el Gateway (validación pendiente).
@@ -107,6 +113,7 @@ Pruebas añadidas, no certificadas como aprobadas. Ejecutar únicamente contra u
 - [x] Monitoreo inicial mediante logs y duración (validación pendiente).
 - [x] Pruebas iniciales de regresión y configuración CI (ejecución pendiente de confirmar).
 - [ ] Métricas agregadas, alertas y cobertura adicional de pruebas.
-- [ ] Actualización de documentación técnica.
+- [x] Actualización de documentación técnica.
+- [ ] Diagnosticar fallo de inicio de CI y ejecutar validación completa.
 
 Cada nueva mejora deberá registrar fecha, archivos, commit, motivo y estado de validación.
