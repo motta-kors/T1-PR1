@@ -43,11 +43,20 @@ Commit: [2fba7ca](https://github.com/motta-kors/T1-PR1/commit/2fba7ca68470ae4e22
 
 Validación pendiente: ejecutar pruebas de integración y simular timeout, conexión fallida, respuesta 5xx y respuestas de autenticación malformadas. Verificar compatibilidad con el frontend y los nuevos códigos HTTP. No se ejecutaron pruebas ni Docker. El manejo de excepciones dentro de cada microservicio sigue pendiente.
 
+## 2026-12-07 — Modularización de los microservicios
+
+Se extraen las rutas de `evaluacion2/services/main.py` a cinco módulos con `APIRouter`: `auth_routes.py`, `clients_routes.py`, `inventory_routes.py`, `orders_routes.py` y `payments_routes.py`. Se crea `common.py` para conservar configuración, aplicación, inicialización SQLite, modelos y funciones compartidas. `main.py` selecciona el router según `SERVICE` y conserva las exportaciones `conn` y `hash_password` para `provision_admin.py`.
+
+Commit de integración: [c570508](https://github.com/motta-kors/T1-PR1/commit/c57050828fe4bae22cdd247a1cda5dc7cb105048).
+
+Objetivo: separar responsabilidades sin cambiar rutas, lógica de negocio, esquemas SQLite, Docker Compose ni frontend. La separación de modelos y persistencia por dominio queda pendiente; `common.py` sigue concentrando utilidades. No se ejecutaron Docker ni pruebas; verificar arranque de los cinco servicios, rutas, provisión de administrador y flujos completos de compra.
+
 ## Próximas mejoras propuestas (no implementadas)
 
 - [x] Manejo inicial de errores y excepciones en el Gateway (validación pendiente).
 - [ ] Manejo de errores dentro de los microservicios.
-- [ ] Modularización de los microservicios.
+- [x] Modularización inicial de rutas (validación pendiente).
+- [ ] Separación adicional de modelos y persistencia.
 - [ ] Seguridad y gestión de credenciales.
 - [ ] Persistencia y consistencia entre pedidos, pagos e inventario.
 - [ ] Monitoreo y pruebas automatizadas.
