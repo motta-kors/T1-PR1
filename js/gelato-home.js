@@ -1,5 +1,5 @@
 "use strict";
-const base=(location.protocol==="https:"?"/api/v1":location.protocol+"//"+location.hostname+":8000/api/v1")",key="gelato-cart";
+const base=(location.protocol==="https:"?"/api/v1":location.protocol+"//"+location.hostname+":8000/api/v1"),key="gelato-cart";
 const getCart=()=>{try{const a=JSON.parse(sessionStorage.getItem(key)||"[]");return Array.isArray(a)?a:[];}catch{return[];}};
 const count=()=>{document.getElementById("cart-count").textContent=getCart().reduce((n,x)=>n+Number(x.quantity||0),0);};
 const money=n=>Number(n).toLocaleString("es-CL",{style:"currency",currency:"CLP"});
