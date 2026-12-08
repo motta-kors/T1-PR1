@@ -5,7 +5,8 @@ import httpx
 from fastapi import FastAPI, Request, HTTPException
 from graphql import build_schema, graphql, parse, OperationType
 
-KEY=__import__("pathlib").Path(os.environ["INTERNAL_SERVICE_KEY_FILE"]).read_text().strip() if os.getenv("INTERNAL_SERVICE_KEY_FILE") else os.environ["INTERNAL_SERVICE_KEY"]
+from internal_security import outbound_key, inbound_key
+KEY = inbound_key("graphql")
 app=FastAPI(title="GraphQL Gateway privado",docs_url=None,redoc_url=None)
 install_trace(app,"graphql")
 schema=build_schema((Path(__file__).resolve().parent.parent / "docs" / "schema.graphql").read_text(encoding="utf-8"))
@@ -13,7 +14,7 @@ schema=build_schema((Path(__file__).resolve().parent.parent / "docs" / "schema.g
 async def internal(service,path,uid,role,body=None):
     try:
         async with httpx.AsyncClient(timeout=5) as client:
-            r=await client.request("POST" if body is not None else "GET",f"http://{service}:8000{path}",json=body,headers={"x-internal-key":KEY,"x-user-id":uid,"x-user-role":role,"x-operation-id":operation_id.get()})
+            r=await client.request("POST" if body is not None else "GET",f"http://{service}:8000{path}",json=body,headers={"x-internal-key":outbound_key(service),"x-user-id":uid,"x-user-role":role,"x-operation-id":operation_id.get()})
             r.raise_for_status()
             return r.json()
     except (httpx.RequestError,httpx.HTTPStatusError):

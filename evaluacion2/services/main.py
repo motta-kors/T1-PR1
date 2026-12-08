@@ -12,7 +12,8 @@ log = logging.getLogger("uvicorn.error")
 from pydantic import BaseModel, Field, ConfigDict
 
 SERVICE = os.environ["SERVICE"]
-KEY = __import__("pathlib").Path(os.environ["INTERNAL_SERVICE_KEY_FILE"]).read_text().strip() if os.getenv("INTERNAL_SERVICE_KEY_FILE") else os.environ["INTERNAL_SERVICE_KEY"]
+from internal_security import outbound_key, inbound_key
+KEY = inbound_key("" or SERVICE)
 DB = Path("/data") / f"{SERVICE}.db"
 URL = {n: f"http://{n}:8000" for n in ("auth","inventory","orders","clients","payments")}
 app = FastAPI(title=f"{SERVICE} (privado)", docs_url=None, redoc_url=None)
@@ -102,7 +103,7 @@ def hash_password(pw,salt): return hashlib.scrypt(pw.encode(),salt=bytes.fromhex
 async def request_internal(service,method,path,body=None,user="system",role="admin"):
     try:
         async with httpx.AsyncClient(timeout=5) as client:
-            r=await client.request(method,URL[service]+path,json=body,headers={"x-internal-key":KEY,"x-user-id":user,"x-user-role":role,"x-operation-id":operation_id.get()})
+            r=await client.request(method,URL[service]+path,json=body,headers={"x-internal-key":outbound_key(service),"x-user-id":user,"x-user-role":role,"x-operation-id":operation_id.get()})
     except httpx.RequestError: raise HTTPException(503,"Dependencia no disponible")
     if r.status_code>=400:
         try: msg=r.json().get("detail","Error del servicio")

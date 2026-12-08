@@ -6,7 +6,8 @@ import httpx
 from fastapi import FastAPI, Header, HTTPException
 from tracing import install_trace, operation_id
 
-KEY=Path(os.environ["INTERNAL_SERVICE_KEY_FILE"]).read_text().strip()
+from internal_security import outbound_key, inbound_key
+KEY = inbound_key("analytics")
 app=FastAPI(title="Analytics privado",docs_url=None,redoc_url=None,openapi_url=None)
 install_trace(app,"analytics")
 
@@ -14,7 +15,7 @@ install_trace(app,"analytics")
 def health(): return {"status":"ok","service":"analytics"}
 
 async def fetch(client,service,path,uid):
-    response=await client.get(f"http://{service}:8000{path}",headers={"x-internal-key":KEY,"x-user-id":uid,"x-user-role":"admin","x-operation-id":operation_id.get()})
+    response=await client.get(f"http://{service}:8000{path}",headers={"x-internal-key":outbound_key(service),"x-user-id":uid,"x-user-role":"admin","x-operation-id":operation_id.get()})
     response.raise_for_status()
     return response.json()
 

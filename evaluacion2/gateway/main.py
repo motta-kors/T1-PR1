@@ -11,7 +11,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 
-KEY=__import__("pathlib").Path(os.environ["INTERNAL_SERVICE_KEY_FILE"]).read_text().strip() if os.getenv("INTERNAL_SERVICE_KEY_FILE") else os.environ["INTERNAL_SERVICE_KEY"]
+from internal_security import outbound_key
 HOSTS={x:f"http://{x}:8000" for x in ("auth","inventory","orders","clients","payments","graphql","analytics")}
 app=FastAPI(title="Gelato Artesanal - API Gateway",version="2.0")
 app.add_middleware(CORSMiddleware,allow_origins=[x.strip() for x in os.getenv("FRONTEND_ORIGIN","http://localhost:8081").split(",")],allow_methods=["GET","POST","PUT","DELETE"],allow_headers=["Authorization","Content-Type"],expose_headers=["X-Operation-ID"])
@@ -87,7 +87,7 @@ ROUTES={
     ("POST","/api/v1/graphql"):("graphql","/graphql","client"),
 }
 async def upstream(service,method,path,body=None,identity=None,token=None):
-    headers={"x-internal-key":KEY,"x-operation-id":operation_id.get()}
+    headers={"x-internal-key":outbound_key(service),"x-operation-id":operation_id.get()}
     if identity:
         headers.update({"x-user-id":identity["user_id"],"x-user-role":identity["role"]})
     if token: body={"token":token}

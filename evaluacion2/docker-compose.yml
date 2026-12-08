@@ -3,7 +3,6 @@ x-private: &private
   restart: unless-stopped
   networks:
     - private
-  secrets: [internal_key]
   expose:
     - "8000"
   healthcheck:
@@ -15,60 +14,60 @@ x-private: &private
 
 services:
   auth:
+    secrets: [key_auth, key_clients]
     <<: *private
     volumes:
       - auth_data:/data
     environment:
       SERVICE: auth
-      INTERNAL_SERVICE_KEY_FILE: /run/secrets/internal_key
     command: ["uvicorn","services.main:app","--host","0.0.0.0","--port","8000"]
 
   clients:
+    secrets: [key_clients]
     <<: *private
     volumes:
       - clients_data:/data
     environment:
       SERVICE: clients
-      INTERNAL_SERVICE_KEY_FILE: /run/secrets/internal_key
     command: ["uvicorn","services.main:app","--host","0.0.0.0","--port","8000"]
 
   inventory:
+    secrets: [key_inventory]
     <<: *private
     volumes:
       - inventory_data:/data
     environment:
       SERVICE: inventory
-      INTERNAL_SERVICE_KEY_FILE: /run/secrets/internal_key
     command: ["uvicorn","services.main:app","--host","0.0.0.0","--port","8000"]
 
   orders:
+    secrets: [key_orders, key_inventory, key_payments]
     <<: *private
     volumes:
       - orders_data:/data
     environment:
       SERVICE: orders
-      INTERNAL_SERVICE_KEY_FILE: /run/secrets/internal_key
     command: ["uvicorn","services.main:app","--host","0.0.0.0","--port","8000"]
 
   payments:
+    secrets: [key_payments, key_orders]
     <<: *private
     volumes:
       - payments_data:/data
     environment:
       SERVICE: payments
-      INTERNAL_SERVICE_KEY_FILE: /run/secrets/internal_key
     command: ["uvicorn","services.main:app","--host","0.0.0.0","--port","8000"]
 
   graphql:
+    secrets: [key_graphql, key_orders, key_inventory, key_payments]
     <<: *private
     environment:
-      INTERNAL_SERVICE_KEY_FILE: /run/secrets/internal_key
     command: ["uvicorn","main:app","--app-dir","/app/graphql","--host","0.0.0.0","--port","8000"]
 
   analytics:
+    secrets: [key_analytics, key_orders, key_inventory, key_payments]
     <<: *private
     environment:
-      INTERNAL_SERVICE_KEY_FILE: /run/secrets/internal_key
     command: ["uvicorn","analytics.main:app","--host","0.0.0.0","--port","8000"]
     depends_on:
       inventory:
@@ -79,11 +78,10 @@ services:
         condition: service_healthy
 
   gateway:
-    secrets: [internal_key]
+    secrets: [key_auth, key_clients, key_inventory, key_orders, key_payments, key_graphql, key_analytics]
     build: .
     restart: unless-stopped
     environment:
-      INTERNAL_SERVICE_KEY_FILE: /run/secrets/internal_key
       FRONTEND_ORIGIN: http://localhost:8081
       API_RATE_LIMIT: ${API_RATE_LIMIT:-1200}
       AUTH_RATE_LIMIT: ${AUTH_RATE_LIMIT:-120}
@@ -146,5 +144,17 @@ networks:
   public:
 
 secrets:
-  internal_key:
-    file: ./.internal-key
+  key_auth:
+    file: ./.internal-keys/auth
+  key_clients:
+    file: ./.internal-keys/clients
+  key_inventory:
+    file: ./.internal-keys/inventory
+  key_orders:
+    file: ./.internal-keys/orders
+  key_payments:
+    file: ./.internal-keys/payments
+  key_graphql:
+    file: ./.internal-keys/graphql
+  key_analytics:
+    file: ./.internal-keys/analytics
