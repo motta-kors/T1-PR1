@@ -41,10 +41,10 @@
 <form id="producto" class="vstack gap-2"><input class="form-control" name="name" required placeholder="Sabor o presentación de helado">
 <input class="form-control" name="price" type="number" min="0" required placeholder="Precio en CLP">
 <input class="form-control" name="stock" type="number" min="0" required placeholder="Stock">
-<button class="btn btn-dark">Agregar producto</button></form><div id="admin-productos"></div>
+<label for="product-category-admin">Categoría del producto</label><select id="product-category-admin" name="category" class="form-control" required><option value="helados">Helados</option><option value="paletas">Paletas</option><option value="bombones">Bombones</option><option value="postres">Postres</option><option value="formatos">Formatos / potes</option></select><label for="product-image">Imagen del producto (PNG, JPG o WebP, máximo 500 KB)</label><input id="product-image" name="image" type="file" accept="image/png,image/jpeg,image/webp" class="form-control"><img id="product-preview" alt="Vista previa de producto" style="max-width:160px;max-height:160px;object-fit:contain" hidden><button id="product-submit" class="btn btn-dark">Agregar producto</button><button id="product-cancel" type="button" class="btn btn-outline-dark" hidden>Cancelar edición</button></form><div id="admin-productos"></div>
 </div></div>
 </section></div>
 </main>
 <footer class="gelato-footer"><a class="wordmark brand-logo footer-logo" href="index.php"><img src="css/gelato-logo.webp" width="64" height="64" alt="Gelato Artesanal"></a><span>Gelato Artesanal · 2026 · Demostración académica</span><div><a href="empresa.php#trabaja-con-nosotros">Trabaja con nosotros</a></div></footer></div>
-<style>main{overflow-wrap:anywhere}</style><script src="tienda-segura.js?v=10"></script>
+<style>main{overflow-wrap:anywhere}</style><script src="tienda-segura.js?v=11"></script>
 </body></html>

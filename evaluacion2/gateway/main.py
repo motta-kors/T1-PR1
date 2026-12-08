@@ -62,6 +62,7 @@ ROUTES={
     ("POST","/api/v1/contact"):("clients","/contact","public"),
     ("GET","/api/v1/admin/contact"):("clients","/contact","admin"),
     ("GET","/api/v1/reports/sales"):("orders","/reports/sales","admin"),
+    ("GET","/api/v1/admin/products"):("inventory","/admin/products","admin"),
     ("GET","/api/v1/products"):("inventory","/products","public"),
     ("GET","/api/v1/me"):("clients","/me","client"),
     ("GET","/api/v1/orders"):("orders","/orders","client"),
@@ -111,6 +112,8 @@ async def gateway(remaining:str,request:Request):
     def valid_id(raw):
         try: return str(UUID(raw))==raw.lower()
         except (ValueError, AttributeError): return False
+    if not match and len(pieces)==4 and pieces[:2]==["admin","products"] and valid_id(pieces[2]) and pieces[3]=="activate" and request.method=="POST":
+        match=("inventory","/admin/products/"+pieces[2]+"/activate","admin")
     if not match and len(pieces)==2 and pieces[0]=="products" and valid_id(pieces[1]):
         if request.method=="GET": match=("inventory","/products/"+pieces[1],"public")
         if request.method in ("PUT","DELETE"): match=("inventory","/products/"+pieces[1],"admin")

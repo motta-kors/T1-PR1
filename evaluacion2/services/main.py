@@ -1,4 +1,5 @@
-import os, sqlite3, secrets, hashlib, time, re, json, asyncio
+import os, sqlite3, secrets, hashlib, time, re, json, asyncio, base64, binascii
+from typing import Literal
 from pathlib import Path
 from uuid import uuid4, uuid5, UUID, NAMESPACE_URL
 from tracing import install_trace, operation_id
@@ -7,7 +8,7 @@ import httpx
 from fastapi import FastAPI, HTTPException, Header, Request
 import logging
 log = logging.getLogger("uvicorn.error")
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, field_validator
 
 SERVICE = os.environ["SERVICE"]
 from internal_security import outbound_key, inbound_key
@@ -46,22 +47,22 @@ def setup():
             if not c.execute("SELECT id FROM catalog_init WHERE id=1").fetchone():
                 if not c.execute("SELECT 1 FROM products LIMIT 1").fetchone():
                     for name,price,stock in [("Limón Menta Jengibre",4500,30),("Pote familiar 1000 ml",9900,20),("Pote mediano 500 ml",5900,25),("Pistacho y frutos del bosque",6500,15),("Stracciatella artesanal",5900,20),("Chocolate artesanal",5900,20)]:
-                        c.execute("INSERT INTO products VALUES(?,?,?,?,1)",(str(uuid4()),name,price,stock))
+                        c.execute("INSERT INTO products(id,name,price,stock,active) VALUES(?,?,?,?,1)",(str(uuid4()),name,price,stock))
                 c.execute("INSERT INTO catalog_init VALUES(1)")
             c.execute("CREATE TABLE IF NOT EXISTS catalog_expansion(id INTEGER PRIMARY KEY)")
             if not c.execute("SELECT id FROM catalog_expansion WHERE id=1").fetchone():
                 for name,price,stock in [("Pistacho artesanal",5900,20),("Frutos del bosque",5900,20),("Pote individual 250 ml",3500,15),("Paleta de corazón",2900,30),("Paleta de chocolate",2900,30),("Bombones helados",4900,20),("Brownie con helado",5500,20)]:
                     if not c.execute("SELECT 1 FROM products WHERE name=?",(name,)).fetchone():
-                        c.execute("INSERT INTO products VALUES(?,?,?,?,1)",(str(uuid4()),name,price,stock))
+                        c.execute("INSERT INTO products(id,name,price,stock,active) VALUES(?,?,?,?,1)",(str(uuid4()),name,price,stock))
                 c.execute("INSERT INTO catalog_expansion VALUES(1)")
             c.execute("CREATE TABLE IF NOT EXISTS catalog_revision_250(id INTEGER PRIMARY KEY)")
             if not c.execute("SELECT id FROM catalog_revision_250 WHERE id=1").fetchone():
                 if not c.execute("SELECT 1 FROM products WHERE name='Pote individual 250 ml'").fetchone():
                     c.execute("UPDATE products SET name='Pote individual 250 ml',price=3500 WHERE name='Chocolate artesanal 1000 ml'")
                 if not c.execute("SELECT 1 FROM products WHERE name='Pote individual 250 ml'").fetchone():
-                    c.execute("INSERT INTO products VALUES(?,?,?,?,1)",(str(uuid4()),"Pote individual 250 ml",3500,15))
+                    c.execute("INSERT INTO products(id,name,price,stock,active) VALUES(?,?,?,?,1)",(str(uuid4()),"Pote individual 250 ml",3500,15))
                 if not c.execute("SELECT 1 FROM products WHERE name='Paleta de corazón'").fetchone():
-                    c.execute("INSERT INTO products VALUES(?,?,?,?,1)",(str(uuid4()),"Paleta de corazón",2900,30))
+                    c.execute("INSERT INTO products(id,name,price,stock,active) VALUES(?,?,?,?,1)",(str(uuid4()),"Paleta de corazón",2900,30))
                 c.execute("INSERT INTO catalog_revision_250 VALUES(1)")
             c.execute("CREATE TABLE IF NOT EXISTS catalog_revision_limon(id INTEGER PRIMARY KEY)")
             if not c.execute("SELECT id FROM catalog_revision_limon WHERE id=1").fetchone():
@@ -69,6 +70,9 @@ def setup():
                     c.execute("UPDATE products SET name='Limón Menta Jengibre' WHERE name='Cono doble barquillo'")
                 c.execute("INSERT INTO catalog_revision_limon VALUES(1)")
             c.execute("CREATE TABLE IF NOT EXISTS cart_purchases(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,purchase_key TEXT NOT NULL,request_json TEXT NOT NULL,items_json TEXT NOT NULL,subtotal INTEGER NOT NULL,discount INTEGER NOT NULL,total INTEGER NOT NULL,status TEXT NOT NULL,payment_id TEXT NOT NULL,created_at INTEGER NOT NULL,UNIQUE(user_id,purchase_key))")
+            columns={r["name"] for r in c.execute("PRAGMA table_info(products)")}
+            if "category" not in columns: c.execute("ALTER TABLE products ADD COLUMN category TEXT")
+            if "image" not in columns: c.execute("ALTER TABLE products ADD COLUMN image TEXT")
             c.execute("CREATE TABLE IF NOT EXISTS cart_promotions(code TEXT PRIMARY KEY,percent INTEGER NOT NULL,min_total INTEGER NOT NULL,active INTEGER NOT NULL)")
             c.execute("INSERT OR IGNORE INTO cart_promotions VALUES('GELATO10',10,10000,1)")
             c.execute("CREATE TABLE IF NOT EXISTS reservations(order_id TEXT PRIMARY KEY,product_id TEXT NOT NULL,quantity INTEGER NOT NULL,unit_price INTEGER)")
@@ -117,6 +121,21 @@ class Product(BaseModel):
     price: int=Field(ge=0)
     stock: int=Field(ge=0)
     active: bool=True
+    category: Literal["helados","paletas","bombones","postres","formatos"] | None = None
+    image: str | None = Field(default=None,max_length=700000)
+    @field_validator("image")
+    @classmethod
+    def validate_image(cls,value):
+        if value is None: return value
+        match=re.fullmatch(r"data:image/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)",value)
+        if not match: raise ValueError("Imagen PNG, JPEG o WebP requerida")
+        try: raw=base64.b64decode(match[2],validate=True)
+        except (ValueError,binascii.Error): raise ValueError("Imagen inválida")
+        if len(raw)>512000 or not raw: raise ValueError("Imagen superior a 500 KB o vacía")
+        kind=match[1]
+        if not ((kind=="png" and raw.startswith(b"\x89PNG\r\n\x1a\n")) or (kind=="jpeg" and raw.startswith(b"\xff\xd8\xff")) or (kind=="webp" and raw[:4]==b"RIFF" and raw[8:12]==b"WEBP")):
+            raise ValueError("Formato de imagen inválido")
+        return value
 class Order(BaseModel):
     model_config = ConfigDict(extra="forbid")
     product_id: str
@@ -348,12 +367,25 @@ if SERVICE=="inventory":
     @app.get("/products")
     def list_products(x_internal_key:str=Header(default="")):
         verify(x_internal_key)
-        with conn() as c: return [obj(x) for x in c.execute("SELECT id,name,price,stock FROM products WHERE active=1 ORDER BY name LIMIT 100").fetchall()]
+        with conn() as c: return [obj(x) for x in c.execute("SELECT id,name,price,stock,category,image FROM products WHERE active=1 ORDER BY name LIMIT 100").fetchall()]
+
+    @app.get("/admin/products")
+    def admin_products(x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
+        verify(x_internal_key,x_user_id,x_user_role,True)
+        with conn() as c: return [obj(r) for r in c.execute("SELECT id,name,price,stock,active,category,image FROM products ORDER BY name LIMIT 500")]
+
+    @app.post("/admin/products/{pid}/activate")
+    def activate_product(pid:UUID,x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
+        verify(x_internal_key,x_user_id,x_user_role,True)
+        with conn() as c:
+            r=c.execute("UPDATE products SET active=1 WHERE id=?",(str(pid),))
+            if not r.rowcount: raise HTTPException(404,"Producto no encontrado")
+        return {"ok":True}
 
     @app.get("/products/{pid}")
     def get_product(pid:str,x_internal_key:str=Header(default="")):
         verify(x_internal_key)
-        with conn() as c: p=c.execute("SELECT id,name,price,stock FROM products WHERE id=? AND active=1",(pid,)).fetchone()
+        with conn() as c: p=c.execute("SELECT id,name,price,stock,category,image FROM products WHERE id=? AND active=1",(pid,)).fetchone()
         if not p: raise HTTPException(404,"Producto no encontrado")
         return obj(p)
 
@@ -361,14 +393,14 @@ if SERVICE=="inventory":
     def add_product(p:Product,x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
         verify(x_internal_key,x_user_id,x_user_role,True)
         pid=str(uuid4())
-        with conn() as c: c.execute("INSERT INTO products VALUES(?,?,?,?,?)",(pid,p.name,p.price,p.stock,int(p.active)))
+        with conn() as c: c.execute("INSERT INTO products(id,name,price,stock,active,category,image) VALUES(?,?,?,?,?,?,?)",(pid,p.name,p.price,p.stock,int(p.active),p.category,p.image))
         return {"id":pid,**p.model_dump()}
 
     @app.put("/products/{pid}")
     def put_product(pid:str,p:Product,x_internal_key:str=Header(default=""),x_user_id:str=Header(default=""),x_user_role:str=Header(default="")):
         verify(x_internal_key,x_user_id,x_user_role,True)
         with conn() as c:
-            result=c.execute("UPDATE products SET name=?,price=?,stock=?,active=? WHERE id=?",(p.name,p.price,p.stock,int(p.active),pid))
+            result=c.execute("UPDATE products SET name=?,price=?,stock=?,active=?,category=COALESCE(?,category),image=COALESCE(?,image) WHERE id=?",(p.name,p.price,p.stock,int(p.active),p.category,p.image,pid))
             if not result.rowcount: raise HTTPException(404,"Producto no encontrado")
         return {"id":pid,**p.model_dump()}
 
