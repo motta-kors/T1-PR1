@@ -249,3 +249,17 @@ test('P19 fotografías en empresa',async({page},info)=>{await page.goto('/empres
 test('P20 enlace de consulta laboral',async({page})=>{await page.goto('/index.php');await page.locator('footer').getByRole('link',{name:'Trabaja con nosotros'}).click();await expect(page.getByRole('heading',{name:'Trabaja con nosotros'})).toBeVisible();await page.getByRole('link',{name:'Enviar una consulta laboral'}).click();await expect(page.locator('#comment')).toHaveValue('Consulta laboral: ');});
 
 test('P21 preguntas frecuentes en español',async({page})=>{await page.goto('/productos.php');await page.getByRole('navigation').getByRole('link',{name:'Preguntas frecuentes',exact:true}).click();await expect(page.getByRole('heading',{name:'Preguntas frecuentes',exact:true})).toBeVisible();await page.getByText('¿Cuántos sabores puedo elegir por pote?',{exact:true}).click();await expect(page.getByText('Hasta dos sabores en los potes de 250 y 500 ml',{exact:false})).toBeVisible();});
+
+test('P22 sesión permanece al navegar y se elimina al salir',async({page})=>{
+ await page.goto('/tienda-segura.php');
+ await client(page);
+ await page.goto('/productos.php');
+ await page.goto('/tienda-segura.php');
+ await expect(page.locator('#perfil')).toContainText('Cliente ficticio');
+ await page.reload();
+ await expect(page.locator('#perfil')).toContainText('Cliente ficticio');
+ await page.locator('#salir').click();
+ await expect(page.locator('#pedidos')).toContainText('Inicia sesión');
+ await page.reload();
+ await expect(page.locator('#perfil')).toBeEmpty();
+});
