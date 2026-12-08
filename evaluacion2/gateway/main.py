@@ -108,7 +108,6 @@ async def who(request):
     if not token: raise HTTPException(401,"Token requerido")
     r=await upstream("auth","POST","/introspect",{"token":token})
     if r.status_code>=500: raise HTTPException(503,"Autenticación temporalmente no disponible")
-    if r.status_code>=500: raise HTTPException(503,"Autenticación temporalmente no disponible")
     data=__import__("json").loads(r.body)
     if not data.get("active"): raise HTTPException(401,"Sesión inválida o expirada")
     return data,token

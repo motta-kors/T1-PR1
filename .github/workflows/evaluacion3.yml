@@ -1,7 +1,7 @@
 name: Unidad 3 - Validacion integrada
 on:
   push:
-    branches: [evaluacion-2, evaluacion-3]
+    branches: [evaluacion-2, evaluacion-3, correcciones-retroalimentacion]
   workflow_dispatch:
 permissions:
   contents: read
@@ -32,6 +32,23 @@ jobs:
           python -m pip install -r evaluacion2/tests/requirements.txt
           mkdir -p evaluacion3/evidencias
           python -m pytest evaluacion2/tests -v --junitxml=evaluacion3/evidencias/api.xml
+      - name: Benchmark REST reproducible
+        run: |
+          for c in 5 10 50; do
+            python evaluacion2/tests/load_test.py --requests 100 --concurrency "$c" --output "evaluacion3/evidencias/load-c$c.json"
+            docker stats --no-stream > "evaluacion3/evidencias/resources-c$c.txt"
+          done
+          docker version > evaluacion3/evidencias/docker-version.txt
+          python --version > evaluacion3/evidencias/python-version.txt
+      - name: Validate distributed failure and recovery
+        working-directory: evaluacion2
+        run: |
+          set -eu
+          trap 'docker compose start inventory' EXIT
+          docker compose stop inventory
+          python -c 'import httpx; r=httpx.get("http://127.0.0.1:8000/api/v1/products",timeout=30); assert r.status_code==503, r.status_code; print("inventory down: gateway 503")' | tee ../evaluacion3/evidencias/failure.txt
+          docker compose up -d --wait inventory
+          python -c 'import httpx; r=httpx.get("http://127.0.0.1:8000/api/v1/products",timeout=30); assert r.status_code==200, r.status_code; print("inventory recovered: gateway 200")' | tee -a ../evaluacion3/evidencias/failure.txt
       - name: Install browser
         working-directory: evaluacion3
         run: |
