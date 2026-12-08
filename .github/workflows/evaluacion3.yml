@@ -19,6 +19,9 @@ jobs:
       - name: Start stack
         working-directory: evaluacion2
         run: docker compose up --build -d --wait
+      - name: Validate Compose configuration
+        working-directory: evaluacion2
+        run: docker compose config --quiet
       - name: Provision fictitious administrator
         working-directory: evaluacion2
         run: |
@@ -49,6 +52,10 @@ jobs:
           python -c 'import httpx; r=httpx.get("http://127.0.0.1:8000/api/v1/products",timeout=30); assert r.status_code==503, r.status_code; print("inventory down: gateway 503")' | tee ../evaluacion3/evidencias/failure.txt
           docker compose up -d --wait inventory
           python -c 'import httpx; r=httpx.get("http://127.0.0.1:8000/api/v1/products",timeout=30); assert r.status_code==200, r.status_code; print("inventory recovered: gateway 200")' | tee -a ../evaluacion3/evidencias/failure.txt
+      - name: Verify TLS and service credentials
+        run: python evaluacion3/scripts/verify_security.py | tee evaluacion3/evidencias/security.txt
+      - name: Verify purchase recovery and persistence
+        run: python evaluacion3/scripts/verify_recovery.py | tee evaluacion3/evidencias/recovery.txt
       - name: Install browser
         working-directory: evaluacion3
         run: |
@@ -64,6 +71,7 @@ jobs:
           git rev-parse HEAD > evaluacion3/evidencias/commit.txt
           date -u --iso-8601=seconds > evaluacion3/evidencias/time.txt
           docker compose -f evaluacion2/docker-compose.yml ps > evaluacion3/evidencias/containers.txt
+          docker compose -f evaluacion2/docker-compose.yml logs --no-color --tail=200 > evaluacion3/evidencias/services.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:

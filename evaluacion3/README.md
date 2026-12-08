@@ -13,7 +13,7 @@ npm --prefix evaluacion3 install
 npx --prefix evaluacion3 playwright install chromium
 npm --prefix evaluacion3 test
 ```
-Abrir http://localhost:8081/index.php. Para restaurar SOLO datos ficticios: desde evaluacion2, docker compose down -v; repetir inicio y provisión. No usar sobre datos reales.
+Abrir https://localhost:8443/index.php con el certificado local .tls/localhost.crt confiado por el navegador para esta demo (OpenSSL requerido). HTTP localhost:8081 y API 8000 se conservan exclusivamente para regresión local. TLS termina en Nginx; tráfico interno HTTP. No utilizar certificado ni datos de prueba en producción. Para restaurar SOLO datos ficticios: desde evaluacion2, docker compose down -v; repetir inicio y provisión. No usar sobre datos reales.
 ## Expediente
 - [Plan y matriz](plan.md)
 - [Registro, incidencias y conclusiones](registro.md)

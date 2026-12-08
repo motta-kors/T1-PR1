@@ -1,5 +1,5 @@
 "use strict";
-const BASE = location.protocol+"//"+location.hostname+":8000/api/v1";
+const BASE = (location.protocol==="https:"?"/api/v1":location.protocol+"//"+location.hostname+":8000/api/v1")";
 let catalogProducts=[];
 let batchBusy=false;
 let cartOptions={flavors:[],formats:{}};

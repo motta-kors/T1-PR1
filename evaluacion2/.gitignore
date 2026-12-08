@@ -7,3 +7,5 @@ __pycache__/
 .internal-key
 
 .internal-keys/
+
+.tls/

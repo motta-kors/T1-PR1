@@ -1,4 +1,5 @@
 from .main import conn, hash_password
+from internal_security import outbound_key
 import os, secrets, sqlite3, httpx
 from uuid import uuid4
 
@@ -19,7 +20,7 @@ with conn() as c:
         print("Cuenta administradora creada")
 
 # La provisión mantiene el perfil correspondiente al usuario administrador.
-response=httpx.post("http://clients:8000/profiles",json={"user_id":admin_id,"email":email,"name":"Administrador"},headers={"x-internal-key":__import__("pathlib").Path(os.environ["INTERNAL_SERVICE_KEY_FILE"]).read_text().strip() if os.getenv("INTERNAL_SERVICE_KEY_FILE") else os.environ["INTERNAL_SERVICE_KEY"]},timeout=5)
+response=httpx.post("http://clients:8000/profiles",json={"user_id":admin_id,"email":email,"name":"Administrador"},headers={"x-internal-key":outbound_key("clients")},timeout=5)
 if response.status_code not in (200,201):
     raise SystemExit(f"No fue posible registrar el perfil administrador: HTTP {response.status_code}")
 print("Perfil de administrador disponible")
